@@ -92,6 +92,7 @@ apply_patch "packages/apps/Singularity" "packages_apps_singularity_playintegrity
 apply_patch "vendor/qcom/opensource/healthd-ext" "vendor_qcom_opensource_healthd_ext_disable_periodic_chores_slow.patch" "healthd-ext: disarm periodic 10-minute timerfd alarm in suspend on battery"
 apply_patch "frameworks/base" "frameworks_base_allow_app_downgrade.patch" "PackageInstaller/PMS: allow installing a lower versionCode over an existing app instead of failing INSTALL_FAILED_VERSION_DOWNGRADE"
 apply_patch "packages/apps/LineageParts" "lineageparts_advanced_reboot_default_on.patch" "Power menu settings: default the Advanced restart switch preference to checked, matching the PowerMenuUtils default"
+apply_patch "frameworks/base" "frameworks_base_systemui_wifi_tile_state_follows_enabled.patch" "SystemUI Wi-Fi tile: state follows isWifiEnabled (ENABLING counts as on), disableWifi() clears the Scanning state, so tap and tile colour agree"
 
 
 
