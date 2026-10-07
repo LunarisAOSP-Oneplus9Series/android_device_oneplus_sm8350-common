@@ -40,7 +40,8 @@ LOCAL_STATIC_ANDROID_LIBRARIES := \
 
 LOCAL_STATIC_JAVA_LIBRARIES := \
     org.lineageos.platform.internal \
-    vendor.oplus.hardware.radio-V2-java
+    vendor.oplus.hardware.radio-V2-java \
+    vendor.pixelworks.hardware.display-V1.0-java
 
 LOCAL_JAVA_LIBRARIES := \
     oplus-fwk

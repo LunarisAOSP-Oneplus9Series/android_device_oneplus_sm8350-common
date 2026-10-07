@@ -52,6 +52,7 @@ public final class Startup extends BroadcastReceiver {
             try {
                 DeviceSettings.restoreFastChargeSetting(context);
                 DeviceSettings.restoreVibStrengthSetting(context);
+                org.lineageos.device.DeviceSettings.iris.IrisMemcService.sync(context);
                 org.lineageos.device.DeviceSettings.network.NetworkBandsFragment.restoreNrModeSettings(context);
 
                 android.os.UserManager userManager = context.getSystemService(android.os.UserManager.class);

@@ -124,6 +124,12 @@
             </intent-filter>
         </activity>
 
+        <!-- Pixelworks Iris5 motion smoothing (devices with
+             config_irisMemcSupported only) -->
+        <service
+            android:name=".iris.IrisMemcService"
+            android:exported="false" />
+
         <!-- Selective Band Lock sub-screen -->
         <activity
             android:name=".network.NetworkBandsActivity"

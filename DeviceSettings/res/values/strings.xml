@@ -41,6 +41,10 @@
     <string name="dock_auto_fade">Auto-fade handle</string>
     <string name="dock_auto_fade_summary">Dim the edge handle when idle to avoid screen distraction</string>
 
+    <!-- Display (Pixelworks Iris5) -->
+    <string name="iris_title">Display</string>
+    <string name="iris_memc_title">Motion smoothing</string>
+    <string name="iris_memc_summary">Add frames to video in supported player apps so motion looks smoother. Uses more battery; off in battery saver</string>
 
     <!-- Vibration control -->
     <string name="category_vibrator">Vibrator</string>
