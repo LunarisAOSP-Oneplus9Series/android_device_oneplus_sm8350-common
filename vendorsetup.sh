@@ -94,6 +94,7 @@ apply_patch "frameworks/base" "frameworks_base_allow_app_downgrade.patch" "Packa
 apply_patch "packages/apps/LineageParts" "lineageparts_advanced_reboot_default_on.patch" "Power menu settings: default the Advanced restart switch preference to checked, matching the PowerMenuUtils default"
 apply_patch "frameworks/base" "frameworks_base_systemui_wifi_tile_state_follows_enabled.patch" "SystemUI Wi-Fi tile: state follows isWifiEnabled (ENABLING counts as on), disableWifi() clears the Scanning state, so tap and tile colour agree"
 apply_patch "frameworks/base" "frameworks_base_locksettings_duress_credential.patch" "LockSettingsService: a credential matching the stored ax_duress_credential hash wipes user data instead of being verified; the hash is cleared whenever the lockscreen credential changes"
+apply_patch "hardware/qcom-caf/sm8350/audio" "hardware_qcom_caf_sm8350_audio_flagless_stream_hifi_usecase.patch" "audio HAL adev_open_output_stream(): a flagless PCM output (the spatializer stream, whose flag libaudiohal strips for HALs below 7.1) takes the hifi usecase instead of the primary one the primary output already holds"
 
 
 
