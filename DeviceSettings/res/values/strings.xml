@@ -56,6 +56,13 @@
     <string name="iris_memc_recent_hint">Play a video in this app, then come back. The screen it was shown on will be listed here</string>
     <string name="iris_memc_all_screens">All screens</string>
 
+    <!-- Video enhancement (OPLUS decoder filter) -->
+    <string name="video_title">Video enhancement</string>
+    <string name="video_color_title">Vibrant color effect</string>
+    <string name="video_color_summary">Enhance color and contrast while a video plays. Applies to the next video you start</string>
+    <string name="video_sr_title">Ultra-high video resolution</string>
+    <string name="video_sr_summary">Upscale videos of 720p or lower, up to 40 fps, while they play. Uses more battery. Vibrant color effect is not applied to videos being upscaled</string>
+
     <!-- Vibration control -->
     <string name="category_vibrator">Vibrator</string>
     <string name="vib_strength_title_head">Strength</string>
