@@ -94,6 +94,7 @@ apply_patch "frameworks/base" "frameworks_base_allow_app_downgrade.patch" "Packa
 apply_patch "packages/apps/LineageParts" "lineageparts_advanced_reboot_default_on.patch" "Power menu settings: default the Advanced restart switch preference to checked, matching the PowerMenuUtils default"
 apply_patch "frameworks/base" "frameworks_base_systemui_wifi_tile_state_follows_enabled.patch" "SystemUI Wi-Fi tile: state follows isWifiEnabled (ENABLING counts as on), disableWifi() clears the Scanning state, so tap and tile colour agree"
 apply_patch "frameworks/base" "frameworks_base_locksettings_duress_credential.patch" "LockSettingsService: a credential matching the stored ax_duress_credential hash wipes user data instead of being verified; the hash is cleared whenever the lockscreen credential changes"
+apply_patch "frameworks/av" "frameworks_av_camera_hidl_bt2020_override_is_hlg.patch" "cameraservice: complete the bare BT.2020 dataspace (0x60000) the OPLUS SM8350 HAL returns for an HLG video stream to BT.2020 HLG limited, so the recording carries the HLG transfer characteristic"
 
 
 
