@@ -18,7 +18,9 @@ package org.lineageos.device.DeviceSettings;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.ContentResolver;
 import android.content.Intent;
+import android.provider.Settings;
 import android.util.Log;
 
 import java.util.concurrent.ExecutorService;
@@ -31,6 +33,22 @@ public final class Startup extends BroadcastReceiver {
     private static final String ACTION_INITIALIZE = "lineageos.intent.action.INITIALIZE_LINEAGE_HARDWARE";
 
     private static final ExecutorService sExecutor = Executors.newSingleThreadExecutor();
+
+    // OplusCamera's COUI widgets draw their blur and stroke effects only when
+    // these two system settings are 1; nothing else on this ROM creates them.
+    private static final String[] MATERIAL_EFFECT_SETTINGS = {
+            "system_material_blur_enable",
+            "system_material_stroke_enable",
+    };
+
+    private static void initMaterialEffectSettings(Context context) {
+        final ContentResolver resolver = context.getContentResolver();
+        for (String key : MATERIAL_EFFECT_SETTINGS) {
+            if (Settings.System.getString(resolver, key) == null) {
+                Settings.System.putInt(resolver, key, 1);
+            }
+        }
+    }
 
     /** Starts every service whose setting is on; one that runs already just re-reads it. */
     static void startServices(Context context) {
@@ -68,6 +86,7 @@ public final class Startup extends BroadcastReceiver {
                     android.net.ConnectivitySettingsManager.setMobileDataPreferredUids(context,
                             java.util.Collections.emptySet());
                 }
+                initMaterialEffectSettings(context);
 
                 android.os.UserManager userManager = context.getSystemService(android.os.UserManager.class);
                 if (userManager == null || userManager.isUserUnlocked()) {
