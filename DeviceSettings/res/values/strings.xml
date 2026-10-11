@@ -48,16 +48,13 @@
     <string name="iris_memc_started">Motion smoothing started</string>
     <string name="iris_memc_apps_title">Apps</string>
     <string name="iris_memc_apps_summary">Choose the apps and screens motion smoothing works in</string>
-    <string name="iris_memc_apps_hint">Tap an app to choose where motion smoothing is used. Apps that are already set up are listed first</string>
+    <string name="iris_memc_apps_hint">Tap an app to choose where motion smoothing is used. Apps that are already set up are listed first, with their selected screens</string>
     <string name="iris_memc_whole_app">Whole app</string>
     <string name="iris_memc_whole_app_summary">Use motion smoothing everywhere in this app, not only on the screens ticked below</string>
+    <string name="iris_memc_selected_screens">Selected</string>
     <string name="iris_memc_recent_screens">Recently on screen</string>
     <string name="iris_memc_recent_hint">Play a video in this app, then come back. The screen it was shown on will be listed here</string>
     <string name="iris_memc_all_screens">All screens</string>
-    <plurals name="iris_memc_screens">
-        <item quantity="one">%d screen</item>
-        <item quantity="other">%d screens</item>
-    </plurals>
 
     <!-- Vibration control -->
     <string name="category_vibrator">Vibrator</string>
