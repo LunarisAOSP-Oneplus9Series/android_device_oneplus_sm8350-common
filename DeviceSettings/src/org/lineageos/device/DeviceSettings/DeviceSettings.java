@@ -148,6 +148,14 @@ public class DeviceSettings extends SettingsBasePreferenceFragment
         super.onResume();
         enforceTouchPanelPolicy();
         enforceVibPowersaveCap();
+        // The quick settings tile may have changed it while we were away.
+        SwitchPreferenceCompat memc = findPreference(IrisMemcService.KEY_MEMC);
+        if (memc != null) {
+            memc.setChecked(IrisMemcService.isEnabled(getContext()));
+        }
+        if (getActivity() != null) {
+            getActivity().setTitle(R.string.device_title);
+        }
     }
 
     @Override
