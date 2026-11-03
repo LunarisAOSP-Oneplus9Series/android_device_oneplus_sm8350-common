@@ -97,6 +97,7 @@ apply_patch "frameworks/base" "frameworks_base_locksettings_duress_credential.pa
 apply_patch "frameworks/av" "frameworks_av_camera_hidl_bt2020_override_is_hlg.patch" "cameraservice: complete the bare BT.2020 dataspace (0x60000) the OPLUS SM8350 HAL returns for an HLG video stream to BT.2020 HLG limited, so the recording carries the HLG transfer characteristic"
 apply_patch "frameworks/base" "frameworks_base_clipboard_strip_link_tracking.patch" "ClipboardService: strip tracking parameters (utm_*, fbclid, gclid, si, ...) from http(s) links in every copied clip, switchable with Settings.Secure aox_strip_link_tracking (default on)"
 apply_patch "frameworks/base" "frameworks_base_permission_revoke_ad_id.patch" "AppIdPermissionPolicy: never grant com.google.android.gms.permission.AD_ID or android.permission.ACCESS_ADSERVICES_AD_ID, so apps get a zeroed advertising ID"
+apply_patch "vendor/qcom/opensource/interfaces" "vendor_qcom_opensource_interfaces_bluetooth_audio_apex_bt.patch" "bluetooth_audio@2.0/2.1: also allow the HIDL libs in com.android.bt, the Android 16 name of the Bluetooth APEX, so its A2DP offload client can link them"
 
 
 
