@@ -98,6 +98,7 @@ apply_patch "frameworks/av" "frameworks_av_camera_hidl_bt2020_override_is_hlg.pa
 apply_patch "frameworks/base" "frameworks_base_clipboard_strip_link_tracking.patch" "ClipboardService: strip tracking parameters (utm_*, fbclid, gclid, si, ...) from http(s) links in every copied clip, switchable with Settings.Secure aox_strip_link_tracking (default on)"
 apply_patch "frameworks/base" "frameworks_base_permission_revoke_ad_id.patch" "AppIdPermissionPolicy: never grant com.google.android.gms.permission.AD_ID or android.permission.ACCESS_ADSERVICES_AD_ID, so apps get a zeroed advertising ID"
 apply_patch "vendor/qcom/opensource/interfaces" "vendor_qcom_opensource_interfaces_bluetooth_audio_apex_bt.patch" "bluetooth_audio@2.0/2.1: make the HIDL libs available to com.android.bt instead of com.android.btservices (the pre-Android 16 Bluetooth APEX name, no longer a module), so the Bluetooth module's A2DP offload client can link them"
+apply_patch "packages/modules/common" "packages_modules_common_allowed_deps_qti_bluetooth_audio.patch" "allowed_deps.txt: allow vendor.qti.hardware.bluetooth_audio@2.0/2.1 in updatable APEXes, linked by the Bluetooth module A2DP offload client"
 
 
 
