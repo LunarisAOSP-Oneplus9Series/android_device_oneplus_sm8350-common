@@ -73,7 +73,7 @@ apply_patch "frameworks/base" "frameworks_base_appwidget_no_state_load_while_loc
 apply_patch "frameworks/base" "frameworks_base_camera2_remember_missing_vendor_tags.patch" "camera2: remember a metadata key whose tag does not exist to eliminate lookup flooding"
 apply_patch "frameworks/base" "frameworks_base_alarm_manager_wake_only_epollwakeup.patch" "AlarmManager: only genuine wake alarms need kernel wakeup sources"
 apply_patch "frameworks/base" "frameworks_base_textinterpolator_lockscreen_clock_glyph_exception.patch" "TextInterpolator: Catch and ignore inconsistent glyph layout exceptions in lockscreen clock"
-apply_patch "frameworks/base" "frameworks_base_audio_bt_a2dp_sharing_software_route.patch" "AudioService: route a shared A2DP sink to the software Bluetooth module"
+apply_patch "frameworks/base" "frameworks_base_audio_bt_a2dp_sharing_software_route.patch" "BtHelper.getCodec(): while bluetooth.a2dp_sharing.active is set, report the A2DP device as AUDIO_FORMAT_OPUS (not in the offload port's encodedFormats) and count the sharing on/off change as a codec change, so audio policy moves the sink between the DSP offload port and the software Bluetooth module without a Bluetooth restart"
 apply_patch "frameworks/base" "frameworks_base_settings_gameprops_early_bind_safety.patch" "Settings & GameProps: guard early process bind against premature SettingsProvider init and watch feature NPE"
 
 # Apply patches to frameworks/native
