@@ -267,33 +267,7 @@
     <string name="separate_app_sound_device_title">Output Device</string>
     <string name="separate_app_sound_device_speaker">Phone Speaker</string>
     <string name="separate_app_sound_device_bt">Shared Bluetooth Headsets</string>
-
-    <!-- WallpaperPicker Partner Customization -->
-    <string name="system_wallpaper_directory" translatable="false">/product/media/wallpaper</string>
-    <string name="audio_share_adj_title">%1$s plays late by</string>
-    <string name="audio_share_codec_in_use">Sharing %1$s now</string>
-    <string name="audio_share_codec_next_time">Applies the next time sharing starts</string>
-    <string name="audio_share_codec_pick_devices">Pick both headsets to see the codec</string>
-    <string name="audio_share_codec_title">Sharing Codec</string>
-    <string name="audio_share_codec_will_use">Will share %1$s</string>
-    <string name="audio_share_devices_category">Headsets</string>
-    <string name="audio_share_lipsync_auto_idle">Reported headset delays plus the adjustments below</string>
-    <string name="audio_share_lipsync_category">Lip sync</string>
-    <string name="audio_share_lipsync_hold_main">Main headset delayed by %1$d ms</string>
-    <string name="audio_share_lipsync_hold_second">Second headset delayed by %1$d ms</string>
-    <string name="audio_share_lipsync_in_step">No delay needed</string>
-    <string name="audio_share_lipsync_manual_idle">Only the adjustments below</string>
-    <string name="audio_share_lipsync_mode_title">Mode</string>
-    <string name="audio_share_lipsync_summary">Delay the earlier headset so both play together</string>
-    <string name="audio_share_lipsync_title">Lip sync</string>
-    <string name="audio_share_pick_second">Pick a second headset above</string>
-    <string name="audio_share_ready">Ready: %1$s and %2$s</string>
-    <string name="audio_share_sound_category">Sound</string>
-    <string name="audio_share_start_failed">Could not start sharing</string>
-    <string name="audio_share_status_active">%1$s and %2$s</string>
-    <string name="audio_share_status_active_title">Sharing</string>
-    <string name="audio_share_status_idle_title">Not sharing</string>
-    <string name="audio_share_status_starting">Putting both headsets on the same codec</string>
-    <string name="audio_share_status_starting_title">Starting\u2026</string>
-    <string name="audio_share_volume_category">Volume</string>
+    <string name="audio_share_category_title">Bluetooth</string>
+    <string name="aptx_adaptive_low_latency_title">aptX Adaptive low latency</string>
+    <string name="aptx_adaptive_low_latency_summary">Lower audio delay for games and video at a lower bitrate. Available while an aptX Adaptive headset is playing</string>
 </resources>
