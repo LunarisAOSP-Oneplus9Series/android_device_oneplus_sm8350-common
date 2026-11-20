@@ -51,6 +51,7 @@ import java.util.Map;
 import org.lineageos.device.DeviceSettings.dock.SmartDockService;
 import org.lineageos.device.DeviceSettings.powertools.PowerProfileUtil;
 import org.lineageos.internal.util.FileUtils;
+import org.lineageos.device.DeviceSettings.bluetooth.CodecLockService;
 import org.lineageos.device.DeviceSettings.iris.IrisMemcService;
 
 public class DeviceSettings extends SettingsBasePreferenceFragment
@@ -128,6 +129,14 @@ public class DeviceSettings extends SettingsBasePreferenceFragment
         if (!RingPickupService.isSupported(getContext())) {
             getPreferenceScreen().removePreference(findPreference("calls"));
         }
+
+        // Takes effect after the new value is stored, which happens after the listener.
+        Context app = getContext().getApplicationContext();
+        Handler main = new Handler(Looper.getMainLooper());
+        findPreference(CodecLockService.KEY).setOnPreferenceChangeListener((pref, value) -> {
+            main.post(() -> CodecLockService.sync(app));
+            return true;
+        });
 
         Preference.OnPreferenceChangeListener videoListener = (pref, value) -> {
             // The new value is stored after this returns.

@@ -54,6 +54,7 @@ public final class Startup extends BroadcastReceiver {
                 DeviceSettings.restoreVibStrengthSetting(context);
                 DeviceSettings.restoreVideoEnhance(context);
                 org.lineageos.device.DeviceSettings.iris.IrisMemcService.sync(context);
+                org.lineageos.device.DeviceSettings.bluetooth.CodecLockService.sync(context);
                 org.lineageos.device.DeviceSettings.network.NetworkBandsFragment.restoreNrModeSettings(context);
 
                 android.os.UserManager userManager = context.getSystemService(android.os.UserManager.class);
