@@ -108,6 +108,8 @@ on boot
     setprop sys.perf_mode_active 1
 
 on property:sys.perf_mode_active=2
+    setprop vendor.powerhal.boosts 1
+    setprop vendor.powerhal.profile POWERTOOLS_PERFORMANCE
     write /sys/module/lpm_levels/parameters/sleep_disabled 1
     write /sys/devices/system/cpu/cpufreq/policy0/schedutil/down_rate_limit_us 20000
     write /sys/devices/system/cpu/cpufreq/policy0/schedutil/up_rate_limit_us 500
@@ -123,6 +125,8 @@ on property:sys.perf_mode_active=2
     write /sys/class/scsi_host/host0/../../../clkscale_enable 0
 
 on property:sys.perf_mode_active=1
+    setprop vendor.powerhal.boosts 1
+    setprop vendor.powerhal.profile POWERTOOLS_NORMAL
     write /sys/module/lpm_levels/parameters/sleep_disabled N
     write /sys/devices/system/cpu/cpufreq/policy0/schedutil/down_rate_limit_us 20000
     write /sys/devices/system/cpu/cpufreq/policy0/schedutil/up_rate_limit_us 500
@@ -138,6 +142,8 @@ on property:sys.perf_mode_active=1
     write /sys/class/scsi_host/host0/../../../clkscale_enable 0
 
 on property:sys.perf_mode_active=0
+    setprop vendor.powerhal.boosts 0
+    setprop vendor.powerhal.profile POWERTOOLS_SAVER
     write /sys/module/lpm_levels/parameters/sleep_disabled 0
     write /sys/devices/system/cpu/cpufreq/policy0/schedutil/down_rate_limit_us 40000
     write /sys/devices/system/cpu/cpufreq/policy0/schedutil/up_rate_limit_us 20000
