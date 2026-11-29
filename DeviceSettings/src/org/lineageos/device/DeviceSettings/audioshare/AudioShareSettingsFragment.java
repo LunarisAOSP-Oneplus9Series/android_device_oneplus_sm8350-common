@@ -49,10 +49,8 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
 
     private static final String KEY_MASTER_SWITCH = "audio_share_master_switch";
     private static final String KEY_PRIMARY_DEVICE_INFO = "primary_device_info";
-    private static final String KEY_CODEC_INFO = "codec_info";
     private static final String KEY_PRIMARY_VOLUME = "primary_device_volume";
     private static final String KEY_SECONDARY_SELECT = "secondary_device_select";
-    private static final String KEY_SECONDARY_CODEC_INFO = "secondary_codec_info";
     private static final String KEY_SECONDARY_ACTION = "secondary_share_action";
     private static final String KEY_SECONDARY_VOLUME = "secondary_device_volume";
     private static final String KEY_SYNC_VOLUMES = "audio_share_sync_volumes";
@@ -60,6 +58,24 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
     private static final String KEY_SEPARATE_APP_SOUND = "separate_app_sound_pref";
     private static final String KEY_A2DP_HW_OFFLOAD = "bluetooth_a2dp_hw_offload";
     private static final String KEY_HARDWARE_ENGINE_INFO = "hardware_engine_info";
+    private static final String KEY_SHARING_CODEC = "audio_share_codec";
+    private static final String KEY_ADJ_MAIN = "audio_share_adj_main";
+    private static final String KEY_ADJ_SECOND = "audio_share_adj_second";
+    private static final String KEY_LIPSYNC = "audio_share_lipsync";
+    private static final String KEY_LIPSYNC_MODE = "audio_share_lipsync_mode";
+    // off, auto or manual; read by the Bluetooth stack (btif_a2dp_sharing_update_hold)
+    private static final String PROP_LIPSYNC = "persist.bluetooth.a2dp_sharing.lipsync";
+    // The hold the stack applies now, in ms (auto mode's result)
+    private static final String PROP_HOLD_MS = "bluetooth.a2dp_sharing.hold_ms";
+    // Read per packet by the Bluetooth stack (bta_av_sharing_hold)
+    // + headset address without colons: how much later than its delay report a headset plays (ms)
+    private static final String PROP_ADJ_PREFIX = "persist.bluetooth.a2dp_sharing.adj.";
+    // Read by OplusA2dpSharingService when sharing starts
+    private static final String PROP_SHARING_CODEC = "persist.bluetooth.a2dp_sharing.codec";
+    // Earlier versions switched hardware offload off for sharing and recorded it here, so turning
+    // sharing off switched it back on. The Bluetooth stack now moves only the shared stream to
+    // software encoding; the record is only read to restore offload once.
+    private static final String PREF_OFFLOAD_OFF_FOR_SHARING = "offload_off_for_sharing";
 
     private static final java.util.concurrent.ExecutorService sOffloadExecutor =
             java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -67,13 +83,20 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
     private SwitchPreferenceCompat mMasterSwitch;
     private SwitchPreferenceCompat mHwOffloadSwitch;
     private Preference mHardwareEngineInfoPref;
+    private ListPreference mSharingCodecPref;
+    // "<headset> plays late by": per-headset lip sync adjustment of the main and second headset
+    private AudioVolumePreference mAdjMainPref;
+    private AudioVolumePreference mAdjSecondPref;
     private volatile boolean mIsOffloadSwitching = false;
     private Preference mPrimaryDeviceInfo;
-    private Preference mCodecInfoPref;
+    // Live codec lines shown under each headset
+    private String mPrimaryCodecText;
     private AudioVolumePreference mPrimaryVolumePref;
     private ListPreference mSecondarySelectPref;
-    private Preference mSecondaryCodecInfoPref;
-    private Preference mSecondaryActionPref;
+    private String mSecondaryCodecText;
+    private ShareButtonPreference mSecondaryActionPref;
+    private SwitchPreferenceCompat mLipsyncSwitch;
+    private ListPreference mLipsyncModePref;
     private AudioVolumePreference mSecondaryVolumePref;
     private SwitchPreferenceCompat mSyncVolumesSwitch;
     private Preference mSwapRolesPref;
@@ -87,13 +110,16 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
     private BluetoothDevice mPrimaryDevice;
     private BluetoothDevice mSecondaryDevice;
     private boolean mIsSharingActive = false;
+    // Start pressed, waiting for the sharing service's started (or stopped) callback
+    private boolean mIsStarting = false;
     private int mLastPrimaryPercent = 80;
     private String mSecondarySummaryText = null;
 
     private void updateSecondarySummary(String text) {
         mSecondarySummaryText = text;
         if (mSecondarySelectPref != null) {
-            mSecondarySelectPref.setSummaryProvider(preference -> mSecondarySummaryText);
+            mSecondarySelectPref.setSummaryProvider(preference -> withCodec(mSecondarySummaryText,
+                    mSecondaryDevice != null ? mSecondaryCodecText : null));
         }
     }
 
@@ -125,6 +151,8 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
             mHandler.post(() -> {
                 Log.i(TAG, "Audio sharing started callback: primary=" + primary + ", sec=" + secondary);
                 mIsSharingActive = true;
+                mIsStarting = false;
+                mHandler.postDelayed(AudioShareSettingsFragment.this::refreshLipsyncSummary, 1500);
                 if (mMasterSwitch != null && !mMasterSwitch.isChecked()) {
                     mMasterSwitch.setChecked(true);
                 }
@@ -144,13 +172,7 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
             mHandler.post(() -> {
                 Log.i(TAG, "Audio sharing stopped callback");
                 mIsSharingActive = false;
-                if (mMasterSwitch != null && mMasterSwitch.isChecked()) {
-                    mMasterSwitch.setChecked(false);
-                }
-                if (getContext() != null) {
-                    PreferenceManager.getDefaultSharedPreferences(requireContext())
-                            .edit().putBoolean(KEY_MASTER_SWITCH, false).apply();
-                }
+                mIsStarting = false;
                 // Preserve mSecondaryDevice selection across pause/resume if device is still connected
                 refreshBluetoothDevices();
                 updateUiState();
@@ -255,10 +277,8 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
 
         mMasterSwitch = findPreference(KEY_MASTER_SWITCH);
         mPrimaryDeviceInfo = findPreference(KEY_PRIMARY_DEVICE_INFO);
-        mCodecInfoPref = findPreference(KEY_CODEC_INFO);
         mPrimaryVolumePref = findPreference(KEY_PRIMARY_VOLUME);
         mSecondarySelectPref = findPreference(KEY_SECONDARY_SELECT);
-        mSecondaryCodecInfoPref = findPreference(KEY_SECONDARY_CODEC_INFO);
         mSecondaryActionPref = findPreference(KEY_SECONDARY_ACTION);
         mSecondaryVolumePref = findPreference(KEY_SECONDARY_VOLUME);
         mSyncVolumesSwitch = findPreference(KEY_SYNC_VOLUMES);
@@ -266,6 +286,32 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
         mSeparateAppSoundPref = findPreference(KEY_SEPARATE_APP_SOUND);
         mHwOffloadSwitch = findPreference(KEY_A2DP_HW_OFFLOAD);
         mHardwareEngineInfoPref = findPreference(KEY_HARDWARE_ENGINE_INFO);
+        mAdjMainPref = findPreference(KEY_ADJ_MAIN);
+        mAdjSecondPref = findPreference(KEY_ADJ_SECOND);
+        for (AudioVolumePreference pref : new AudioVolumePreference[] {mAdjMainPref, mAdjSecondPref}) {
+            if (pref != null) {
+                pref.setRange(300, "0 ms", " ms", R.drawable.ic_dock_link, R.drawable.ic_dock_link);
+                pref.setOnPreferenceChangeListener(this);
+            }
+        }
+        mLipsyncSwitch = findPreference(KEY_LIPSYNC);
+        mLipsyncModePref = findPreference(KEY_LIPSYNC_MODE);
+        String lipsync = android.os.SystemProperties.get(PROP_LIPSYNC, "auto");
+        if (mLipsyncSwitch != null) {
+            mLipsyncSwitch.setChecked(!"off".equals(lipsync));
+            mLipsyncSwitch.setOnPreferenceChangeListener(this);
+        }
+        if (mLipsyncModePref != null) {
+            mLipsyncModePref.setValue("manual".equals(lipsync) ? "manual"
+                    : PreferenceManager.getDefaultSharedPreferences(context)
+                            .getString(KEY_LIPSYNC_MODE, "auto"));
+            mLipsyncModePref.setOnPreferenceChangeListener(this);
+        }
+        mSharingCodecPref = findPreference(KEY_SHARING_CODEC);
+        if (mSharingCodecPref != null) {
+            mSharingCodecPref.setValue(android.os.SystemProperties.get(PROP_SHARING_CODEC, "auto"));
+            mSharingCodecPref.setOnPreferenceChangeListener(this);
+        }
 
         if (mHwOffloadSwitch != null) {
             mHwOffloadSwitch.setOnPreferenceChangeListener(this);
@@ -286,10 +332,10 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
         }
         if (mSecondarySelectPref != null) {
             mSecondarySelectPref.setOnPreferenceChangeListener(this);
-            mSecondarySelectPref.setSummaryProvider(preference -> mSecondarySummaryText);
+            updateSecondarySummary(null);
         }
         if (mSecondaryActionPref != null) {
-            mSecondaryActionPref.setOnPreferenceClickListener(this);
+            mSecondaryActionPref.setOnButtonClickListener(this::toggleSharing);
         }
         if (mSecondaryVolumePref != null) {
             mSecondaryVolumePref.setOnPreferenceChangeListener(this);
@@ -339,10 +385,6 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
         if (getContext() != null) {
             boolean shouldBeChecked = mIsSharingActive
                     || (mSharingManager != null && mSharingManager.isA2dpSharingEnabled());
-            boolean offloadDisabled = android.os.SystemProperties.getBoolean("persist.bluetooth.a2dp_offload.disabled", false);
-            if (!offloadDisabled) {
-                shouldBeChecked = false;
-            }
             if (mMasterSwitch != null && mMasterSwitch.isChecked() != shouldBeChecked) {
                 mMasterSwitch.setChecked(shouldBeChecked);
             }
@@ -440,7 +482,7 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
                 String name = getDeviceDisplayName(mPrimaryDevice);
                 int battery = mPrimaryDevice.getBatteryLevel();
                 String battStr = (battery >= 0) ? (" \u2022 " + battery + "%") : "";
-                mPrimaryDeviceInfo.setSummary(name + battStr + " (" + mPrimaryDevice.getAddress() + ")");
+                mPrimaryDeviceInfo.setSummary(withCodec(name + battStr, mPrimaryCodecText));
             } else {
                 mPrimaryDeviceInfo.setSummary(R.string.audio_share_no_primary_device);
             }
@@ -540,7 +582,6 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
             return;
         }
 
-        boolean offloadDisabled = android.os.SystemProperties.getBoolean("persist.bluetooth.a2dp_offload.disabled", false);
         boolean btOk = mBluetoothAdapter != null && mBluetoothAdapter.isEnabled();
         boolean masterEnabled = mMasterSwitch != null && mMasterSwitch.isChecked();
 
@@ -552,21 +593,13 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
         // Master switch (Force SBC Audio) requires Bluetooth ready and not cycling
         if (mMasterSwitch != null) {
             mMasterSwitch.setEnabled(btOk && !mIsOffloadSwitching);
-            // If hardware offload is enabled, force SBC cannot remain active
-            if (!offloadDisabled && mMasterSwitch.isChecked()) {
-                mMasterSwitch.setChecked(false);
-                masterEnabled = false;
-            }
         }
 
-        // Audio sharing capabilities require: offload disabled AND master switch checked AND Bluetooth ready
-        boolean sharingReady = offloadDisabled && masterEnabled && btOk;
+        // Audio sharing needs the master switch and Bluetooth on
+        boolean sharingReady = masterEnabled && btOk;
 
         if (mPrimaryDeviceInfo != null) {
             mPrimaryDeviceInfo.setEnabled(sharingReady);
-        }
-        if (mCodecInfoPref != null) {
-            mCodecInfoPref.setEnabled(sharingReady && mPrimaryDevice != null);
         }
         if (mPrimaryVolumePref != null) {
             mPrimaryVolumePref.setEnabled(sharingReady && mPrimaryDevice != null);
@@ -574,27 +607,32 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
         if (mSecondarySelectPref != null) {
             mSecondarySelectPref.setEnabled(sharingReady && !mIsSharingActive);
         }
-        if (mSecondaryCodecInfoPref != null) {
-            mSecondaryCodecInfoPref.setEnabled(sharingReady && mSecondaryDevice != null);
-        }
 
         if (mSecondaryActionPref != null) {
+            String primName = mPrimaryDevice != null ? getDeviceDisplayName(mPrimaryDevice) : null;
+            String secName = mSecondaryDevice != null ? getDeviceDisplayName(mSecondaryDevice) : null;
             if (mIsSharingActive) {
-                mSecondaryActionPref.setTitle(R.string.audio_share_stop_action);
-                String secName = (mSecondaryDevice != null) ? getDeviceDisplayName(mSecondaryDevice) : "Secondary";
-                mSecondaryActionPref.setSummary(getString(R.string.audio_share_active_status) + " (" + secName + ")");
+                mSecondaryActionPref.setTitle(R.string.audio_share_status_active_title);
+                mSecondaryActionPref.setSummary(getString(R.string.audio_share_status_active,
+                        primName != null ? primName : "?", secName != null ? secName : "?"));
+                mSecondaryActionPref.setButton(getString(R.string.audio_share_stop_action), false);
                 mSecondaryActionPref.setEnabled(sharingReady);
-                if (mSecondaryVolumePref != null) {
-                    mSecondaryVolumePref.setEnabled(sharingReady);
-                }
+            } else if (mIsStarting) {
+                mSecondaryActionPref.setTitle(R.string.audio_share_status_starting_title);
+                mSecondaryActionPref.setSummary(R.string.audio_share_status_starting);
+                mSecondaryActionPref.setButton(getString(R.string.audio_share_start_action), true);
+                mSecondaryActionPref.setEnabled(false);
             } else {
-                mSecondaryActionPref.setTitle(R.string.audio_share_start_action);
-                mSecondaryActionPref.setSummary(R.string.audio_share_idle_status);
-                mSecondaryActionPref.setEnabled(sharingReady);
-                if (mSecondaryVolumePref != null) {
-                    mSecondaryVolumePref.setEnabled(false);
-                }
+                mSecondaryActionPref.setTitle(R.string.audio_share_status_idle_title);
+                mSecondaryActionPref.setSummary(primName == null ? getString(R.string.audio_share_no_primary_device)
+                        : secName == null ? getString(R.string.audio_share_pick_second)
+                        : getString(R.string.audio_share_ready, primName, secName));
+                mSecondaryActionPref.setButton(getString(R.string.audio_share_start_action), true);
+                mSecondaryActionPref.setEnabled(sharingReady && primName != null && secName != null);
             }
+        }
+        if (mSecondaryVolumePref != null) {
+            mSecondaryVolumePref.setEnabled(sharingReady && mIsSharingActive);
         }
 
         if (mSwapRolesPref != null) {
@@ -603,9 +641,14 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
         if (mSyncVolumesSwitch != null) {
             mSyncVolumesSwitch.setEnabled(masterEnabled && btOk && mIsSharingActive);
         }
+        boolean lipsyncOn = mLipsyncSwitch != null && mLipsyncSwitch.isChecked();
+        refreshAdjustPref(mAdjMainPref, mPrimaryDevice, lipsyncOn, masterEnabled && btOk);
+        refreshAdjustPref(mAdjSecondPref, mSecondaryDevice, lipsyncOn, masterEnabled && btOk);
+        refreshLipsyncSummary();
         if (mSeparateAppSoundPref != null) {
             mSeparateAppSoundPref.setEnabled(masterEnabled && btOk);
         }
+        refreshSharingCodecSummary();
     }
 
     private String getDeviceDisplayName(BluetoothDevice device) {
@@ -642,17 +685,20 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
     public boolean onPreferenceChange(Preference preference, Object newValue) {
         if (preference == mMasterSwitch) {
             boolean enabled = (Boolean) newValue;
-            if (enabled) {
-                boolean offloadDisabled = android.os.SystemProperties.getBoolean("persist.bluetooth.a2dp_offload.disabled", false);
-                if (!offloadDisabled) {
-                    if (getContext() != null) {
-                        Toast.makeText(requireContext(), R.string.audio_share_hw_offload_must_be_disabled, Toast.LENGTH_LONG).show();
-                    }
-                    return false;
-                }
+            boolean offloadDisabled = android.os.SystemProperties.getBoolean("persist.bluetooth.a2dp_offload.disabled", false);
+            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(requireContext());
+            if (!enabled && mIsSharingActive && mSharingManager != null) {
+                mSharingManager.stopSharing();
+                mIsSharingActive = false;
             }
             if (mSharingManager != null) {
                 mSharingManager.setA2dpSharingEnabled(enabled);
+            }
+            if (!enabled && prefs.getBoolean(PREF_OFFLOAD_OFF_FOR_SHARING, false)) {
+                prefs.edit().remove(PREF_OFFLOAD_OFF_FOR_SHARING).apply();
+                if (offloadDisabled) {
+                    switchHardwareOffload(true);
+                }
             }
             if (mMasterSwitch != null) {
                 mMasterSwitch.setChecked(enabled);
@@ -662,6 +708,51 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
             updateUiState();
             updateHardwareEngineDebugInfo();
             return true;
+        } else if (preference == mLipsyncSwitch || preference == mLipsyncModePref) {
+            boolean on = preference == mLipsyncSwitch ? (Boolean) newValue : mLipsyncSwitch.isChecked();
+            String mode = preference == mLipsyncModePref ? (String) newValue : mLipsyncModePref.getValue();
+            try {
+                android.os.SystemProperties.set(PROP_LIPSYNC, on ? mode : "off");
+            } catch (Throwable t) {
+                Log.e(TAG, "Failed to set " + PROP_LIPSYNC, t);
+                return false;
+            }
+            PreferenceManager.getDefaultSharedPreferences(requireContext())
+                    .edit().putString(KEY_LIPSYNC_MODE, mode).apply();
+            if (preference == mLipsyncModePref) {
+                mLipsyncModePref.setValue(mode);
+            } else {
+                mLipsyncSwitch.setChecked(on);
+            }
+            updateUiState();
+            // The stack picks the new hold up on its next encoder tick
+            mHandler.postDelayed(this::refreshLipsyncSummary, 500);
+            return false;
+        } else if (preference == mAdjMainPref || preference == mAdjSecondPref) {
+            BluetoothDevice device = preference == mAdjMainPref ? mPrimaryDevice : mSecondaryDevice;
+            if (device == null) return false;
+            try {
+                android.os.SystemProperties.set(adjustProp(device), String.valueOf((Integer) newValue));
+            } catch (Throwable t) {
+                Log.e(TAG, "Failed to set " + adjustProp(device), t);
+                return false;
+            }
+            mHandler.postDelayed(this::refreshLipsyncSummary, 500);
+            return true;
+        } else if (preference == mSharingCodecPref) {
+            String codec = (String) newValue;
+            try {
+                android.os.SystemProperties.set(PROP_SHARING_CODEC, codec);
+            } catch (Throwable t) {
+                Log.e(TAG, "Failed to set " + PROP_SHARING_CODEC, t);
+                return false;
+            }
+            if (mIsSharingActive && getContext() != null) {
+                Toast.makeText(requireContext(), R.string.audio_share_codec_next_time, Toast.LENGTH_SHORT).show();
+            }
+            mSharingCodecPref.setValue(codec);
+            refreshSharingCodecSummary();
+            return false;
         } else if (preference == mPrimaryVolumePref) {
             int percent = (Integer) newValue;
             int maxVol = mAudioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
@@ -729,183 +820,169 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
                 return true;
             }
 
-            // If enabling Hardware Offload, audio sharing cannot run: stop sharing and turn off master switch
+            // The switch restarts Bluetooth, which ends a running share
             if (enableOffload) {
-                if (mSharingManager != null) {
-                    if (mIsSharingActive) {
-                        mSharingManager.stopSharing();
-                    }
-                    mSharingManager.setA2dpSharingEnabled(false);
-                }
-                if (mMasterSwitch != null) {
-                    mMasterSwitch.setChecked(false);
-                }
+                PreferenceManager.getDefaultSharedPreferences(requireContext())
+                        .edit().remove(PREF_OFFLOAD_OFF_FOR_SHARING).apply();
+            }
+            if (mSharingManager != null && mIsSharingActive) {
+                mSharingManager.stopSharing();
             }
 
-            mIsOffloadSwitching = true;
-            mHwOffloadSwitch.setEnabled(false);
-            mHwOffloadSwitch.setChecked(enableOffload);
-            mHwOffloadSwitch.setSummary(enableOffload
-                    ? R.string.bluetooth_a2dp_hw_offload_summary_on
-                    : R.string.bluetooth_a2dp_hw_offload_summary_off);
-            if (getContext() != null) {
-                Toast.makeText(requireContext(), R.string.bluetooth_a2dp_hw_offload_toast, Toast.LENGTH_SHORT).show();
-            }
-
-            final Context appContext = (getContext() != null) ? getContext().getApplicationContext() : null;
-            sOffloadExecutor.execute(() -> {
-                boolean disabled = !enableOffload;
-                try {
-                    android.os.SystemProperties.set("persist.bluetooth.a2dp_offload.disabled", Boolean.toString(disabled));
-                } catch (Throwable t) {
-                    Log.e(TAG, "Failed to set persist.bluetooth.a2dp_offload.disabled", t);
-                }
-                try {
-                    android.os.SystemProperties.set("ctl.restart", "audioserver");
-                } catch (Throwable t) {
-                    Log.w(TAG, "Failed ctl.restart audioserver", t);
-                }
-                try {
-                    BluetoothAdapter bt = BluetoothAdapter.getDefaultAdapter();
-                    if (bt != null && bt.isEnabled()) {
-                        if (appContext != null) {
-                            final BroadcastReceiver[] cycleReceiverHolder = new BroadcastReceiver[1];
-                            cycleReceiverHolder[0] = new BroadcastReceiver() {
-                                @Override
-                                public void onReceive(Context context, Intent intent) {
-                                    if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(intent.getAction())) {
-                                        int state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR);
-                                        if (state == BluetoothAdapter.STATE_OFF) {
-                                            BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-                                            if (adapter != null) {
-                                                adapter.enable();
-                                            }
-                                        } else if (state == BluetoothAdapter.STATE_ON) {
-                                            try {
-                                                context.unregisterReceiver(this);
-                                                cycleReceiverHolder[0] = null;
-                                            } catch (Exception ignored) {}
-                                            mHandler.post(() -> {
-                                                mIsOffloadSwitching = false;
-                                                if (isAdded()) {
-                                                    refreshHardwareOffloadSwitch();
-                                                    updateUiState();
-                                                    refreshBluetoothDevices();
-                                                    refreshCodecInfo();
-                                                    updateHardwareEngineDebugInfo();
-                                                }
-                                            });
-                                        }
-                                    }
-                                }
-                            };
-                            appContext.registerReceiver(cycleReceiverHolder[0],
-                                    new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED));
-                            // Safety guard: unregister after 6 seconds if STATE_ON didn't fire,
-                            // and force-enable adapter if it was left disabled
-                            mHandler.postDelayed(() -> {
-                                try {
-                                    if (cycleReceiverHolder[0] != null) {
-                                        appContext.unregisterReceiver(cycleReceiverHolder[0]);
-                                        cycleReceiverHolder[0] = null;
-                                    }
-                                } catch (Exception ignored) {}
-                                BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-                                if (adapter != null && !adapter.isEnabled()) {
-                                    Log.w(TAG, "Offload cycle safety timer: adapter still disabled, forcing enable");
-                                    adapter.enable();
-                                }
-                                mIsOffloadSwitching = false;
-                                if (isAdded()) {
-                                    refreshHardwareOffloadSwitch();
-                                    updateUiState();
-                                }
-                            }, 6000);
-                        }
-                        bt.disable();
-                    }
-                } catch (Throwable t) {
-                    Log.e(TAG, "Failed to cycle BluetoothAdapter", t);
-                    mIsOffloadSwitching = false;
-                }
-            });
+            switchHardwareOffload(enableOffload);
             return true;
         }
         return false;
     }
 
+    // Sets persist.bluetooth.a2dp_offload.disabled, restarts audioserver and cycles Bluetooth.
+    private void switchHardwareOffload(boolean enableOffload) {
+        mIsOffloadSwitching = true;
+        mHwOffloadSwitch.setEnabled(false);
+        mHwOffloadSwitch.setChecked(enableOffload);
+        mHwOffloadSwitch.setSummary(enableOffload
+                ? R.string.bluetooth_a2dp_hw_offload_summary_on
+                : R.string.bluetooth_a2dp_hw_offload_summary_off);
+        if (getContext() != null) {
+            Toast.makeText(requireContext(), R.string.bluetooth_a2dp_hw_offload_toast, Toast.LENGTH_SHORT).show();
+        }
+
+        sOffloadExecutor.execute(() -> {
+            boolean disabled = !enableOffload;
+            try {
+                android.os.SystemProperties.set("persist.bluetooth.a2dp_offload.disabled", Boolean.toString(disabled));
+            } catch (Throwable t) {
+                Log.e(TAG, "Failed to set persist.bluetooth.a2dp_offload.disabled", t);
+            }
+            try {
+                android.os.SystemProperties.set("ctl.restart", "audioserver");
+            } catch (Throwable t) {
+                Log.w(TAG, "Failed ctl.restart audioserver", t);
+            }
+            try {
+                BluetoothAdapter bt = BluetoothAdapter.getDefaultAdapter();
+                if (bt != null && bt.isEnabled()) {
+                    // Android reconnects only the last active headset after a restart
+                    List<BluetoothDevice> wereConnected = new ArrayList<>();
+                    if (mBluetoothA2dp instanceof BluetoothA2dp) {
+                        wereConnected.addAll(((BluetoothA2dp) mBluetoothA2dp).getConnectedDevices());
+                    }
+                    bt.disable();
+                    // enable() sent while the adapter is still turning off can be dropped,
+                    // so turn it back on only once it is fully off, and retry once
+                    waitForAdapterState(bt, BluetoothAdapter.STATE_OFF);
+                    bt.enable();
+                    if (!waitForAdapterState(bt, BluetoothAdapter.STATE_ON)) {
+                        Log.w(TAG, "Bluetooth not back on after the offload switch, enabling again");
+                        bt.enable();
+                        waitForAdapterState(bt, BluetoothAdapter.STATE_ON);
+                    }
+                    // After Android's own reconnect, connect the rest of them
+                    Thread.sleep(5000);
+                    for (BluetoothDevice device : wereConnected) {
+                        if (!device.isConnected()) {
+                            Log.i(TAG, "Reconnecting " + device + " after the offload switch");
+                            device.connect();
+                        }
+                    }
+                }
+            } catch (Throwable t) {
+                Log.e(TAG, "Failed to cycle BluetoothAdapter", t);
+            }
+            mHandler.post(() -> {
+                mIsOffloadSwitching = false;
+                if (isAdded()) {
+                    refreshHardwareOffloadSwitch();
+                    updateUiState();
+                    refreshBluetoothDevices();
+                    refreshCodecInfo();
+                    updateHardwareEngineDebugInfo();
+                }
+            });
+        });
+    }
+
+    // Polls the adapter state for up to 8 s
+    private static boolean waitForAdapterState(BluetoothAdapter bt, int state) throws InterruptedException {
+        for (int i = 0; i < 80; i++) {
+            if (bt.getState() == state) return true;
+            Thread.sleep(100);
+        }
+        return bt.getState() == state;
+    }
+
+    // The Start/Stop sharing button
+    private void toggleSharing() {
+        Log.d(TAG, "Audio share action clicked. Current mIsSharingActive=" + mIsSharingActive);
+        if (mIsSharingActive) {
+            if (mSharingManager != null) {
+                mSharingManager.stopSharing();
+            }
+            mIsSharingActive = false;
+            updateUiState();
+        } else {
+            if (mMasterSwitch != null && !mMasterSwitch.isChecked()) {
+                Toast.makeText(getContext(), R.string.audio_share_must_enable_force_sbc, Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (mPrimaryDevice == null) {
+                mPrimaryDevice = getActiveA2dpDevice();
+            }
+            if (mSecondaryDevice == null && mSecondarySelectPref != null && mSecondarySelectPref.getValue() != null) {
+                mSecondaryDevice = mBluetoothAdapter.getRemoteDevice(mSecondarySelectPref.getValue());
+            }
+            if (mPrimaryDevice == null) {
+                Toast.makeText(getContext(), "No active primary device. Please play music on your main headset first.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (mSecondaryDevice == null) {
+                Toast.makeText(getContext(), "Please select a secondary sharing device above first.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            // Guard: secondary must be actively connected at the moment sharing starts
+            if (!isA2dpConnected(mSecondaryDevice)) {
+                Toast.makeText(getContext(),
+                        R.string.audio_share_secondary_not_connected, Toast.LENGTH_LONG).show();
+                mSecondaryDevice = null;
+                if (mSecondarySelectPref != null) {
+                    mSecondarySelectPref.setValue(null);
+                    updateSecondarySummary(null);
+                }
+                refreshBluetoothDevices();
+                return;
+            }
+            if (mSecondaryDevice.getAddress().equalsIgnoreCase(mPrimaryDevice.getAddress())) {
+                Toast.makeText(getContext(), "Primary and secondary device cannot be the same", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Log.d(TAG, "Starting audio share: primary=" + mPrimaryDevice.getAddress() + " -> secondary=" + mSecondaryDevice.getAddress());
+            boolean started = false;
+            if (mSharingManager != null) {
+                started = mSharingManager.startSharing(mSecondaryDevice, OplusA2dpSharingManager.SHARING_TYPE_BONDED);
+            }
+            mIsStarting = started;
+            updateUiState();
+            if (started) {
+                // The service reports started or stopped within a few seconds; never leave the
+                // button disabled if neither arrives
+                mHandler.postDelayed(() -> {
+                    if (mIsStarting) {
+                        mIsStarting = false;
+                        updateUiState();
+                    }
+                }, 10000);
+            } else {
+                Toast.makeText(getContext(), R.string.audio_share_start_failed, Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
     @Override
     public boolean onPreferenceClick(Preference preference) {
-        if (preference == mSecondaryActionPref) {
-            Log.d(TAG, "Audio share action clicked. Current mIsSharingActive=" + mIsSharingActive);
-            if (mIsSharingActive) {
-                if (mSharingManager != null) {
-                    mSharingManager.stopSharing();
-                }
-                mIsSharingActive = false;
-                updateUiState();
-                Toast.makeText(getContext(), "Audio sharing stopped", Toast.LENGTH_SHORT).show();
-            } else {
-                boolean offloadDisabled = android.os.SystemProperties.getBoolean("persist.bluetooth.a2dp_offload.disabled", false);
-                if (!offloadDisabled) {
-                    Toast.makeText(getContext(), R.string.audio_share_hw_offload_must_be_disabled, Toast.LENGTH_LONG).show();
-                    return true;
-                }
-                if (mMasterSwitch != null && !mMasterSwitch.isChecked()) {
-                    Toast.makeText(getContext(), R.string.audio_share_must_enable_force_sbc, Toast.LENGTH_LONG).show();
-                    return true;
-                }
-                if (mPrimaryDevice == null) {
-                    mPrimaryDevice = getActiveA2dpDevice();
-                }
-                if (mSecondaryDevice == null && mSecondarySelectPref != null && mSecondarySelectPref.getValue() != null) {
-                    mSecondaryDevice = mBluetoothAdapter.getRemoteDevice(mSecondarySelectPref.getValue());
-                }
-                if (mPrimaryDevice == null) {
-                    Toast.makeText(getContext(), "No active primary device. Please play music on your main headset first.", Toast.LENGTH_LONG).show();
-                    return true;
-                }
-                if (mSecondaryDevice == null) {
-                    Toast.makeText(getContext(), "Please select a secondary sharing device above first.", Toast.LENGTH_LONG).show();
-                    return true;
-                }
-                // Guard: secondary must be actively connected at the moment sharing starts
-                if (!isA2dpConnected(mSecondaryDevice)) {
-                    Toast.makeText(getContext(),
-                            R.string.audio_share_secondary_not_connected, Toast.LENGTH_LONG).show();
-                    mSecondaryDevice = null;
-                    if (mSecondarySelectPref != null) {
-                        mSecondarySelectPref.setValue(null);
-                        updateSecondarySummary(null);
-                    }
-                    refreshBluetoothDevices();
-                    return true;
-                }
-                if (mSecondaryDevice.getAddress().equalsIgnoreCase(mPrimaryDevice.getAddress())) {
-                    Toast.makeText(getContext(), "Primary and secondary device cannot be the same", Toast.LENGTH_SHORT).show();
-                    return true;
-                }
-                Log.d(TAG, "Starting audio share: primary=" + mPrimaryDevice.getAddress() + " -> secondary=" + mSecondaryDevice.getAddress());
-                boolean started = false;
-                if (mSharingManager != null) {
-                    started = mSharingManager.startSharing(mSecondaryDevice, OplusA2dpSharingManager.SHARING_TYPE_BONDED);
-                }
-                if (started) {
-                    Toast.makeText(getContext(), "Starting audio sharing with " + getDeviceDisplayName(mSecondaryDevice) + "...", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(getContext(), "Failed to start sharing. Check bluetooth logs.", Toast.LENGTH_LONG).show();
-                }
-            }
-            return true;
-        } else if (preference == mPrimaryDeviceInfo) {
+        if (preference == mPrimaryDeviceInfo) {
             showSelectPrimaryDeviceDialog();
             return true;
         } else if (preference == mSwapRolesPref) {
-            boolean offloadDisabled = android.os.SystemProperties.getBoolean("persist.bluetooth.a2dp_offload.disabled", false);
-            if (!offloadDisabled) {
-                Toast.makeText(getContext(), R.string.audio_share_hw_offload_must_be_disabled, Toast.LENGTH_LONG).show();
-                return true;
-            }
             if (mMasterSwitch != null && !mMasterSwitch.isChecked()) {
                 Toast.makeText(getContext(), R.string.audio_share_must_enable_force_sbc, Toast.LENGTH_LONG).show();
                 return true;
@@ -929,11 +1006,8 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
         BluetoothDevice oldSec = mSecondaryDevice;
         Log.i(TAG, "swapRoles requested: oldPrim=" + oldPrim + ", oldSec=" + oldSec);
 
-        boolean wasSharing = mIsSharingActive;
-        if (wasSharing && mSharingManager != null) {
-            mSharingManager.stopSharing();
-        }
-
+        // While sharing, the Bluetooth stack's sharing service takes the active device switch as a
+        // role swap (the old primary becomes the sharing peer), with no stop and restart
         try {
             Method setActiveDeviceMethod = mBluetoothA2dp.getClass().getMethod("setActiveDevice", BluetoothDevice.class);
             setActiveDeviceMethod.invoke(mBluetoothA2dp, oldSec);
@@ -946,16 +1020,6 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
 
         refreshBluetoothDevices();
         refreshCodecInfo();
-
-        if (wasSharing && mSharingManager != null) {
-            mHandler.postDelayed(() -> {
-                Log.i(TAG, "swapRoles: re-initiating sharing with new secondary=" + oldPrim);
-                if (mSecondaryDevice != null && mSharingManager != null) {
-                    mSharingManager.startSharing(mSecondaryDevice, OplusA2dpSharingManager.SHARING_TYPE_BONDED);
-                }
-            }, 800);
-
-        }
     }
 
     private void showSelectPrimaryDeviceDialog() {
@@ -1006,75 +1070,144 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
         return mBluetoothA2dp.getConnectionState(device) == BluetoothProfile.STATE_CONNECTED;
     }
 
+    // Same order as OplusA2dpSharingService: the codec shared is the first both headsets support
+    private static final int[] SHARING_CODEC_ORDER = {
+        BluetoothCodecConfig.SOURCE_CODEC_TYPE_LDAC,
+        BluetoothCodecConfig.SOURCE_CODEC_TYPE_APTX_HD,
+        BluetoothCodecConfig.SOURCE_CODEC_TYPE_APTX,
+        BluetoothCodecConfig.SOURCE_CODEC_TYPE_AAC,
+        BluetoothCodecConfig.SOURCE_CODEC_TYPE_SBC,
+    };
+
+    private static boolean supportsCodec(BluetoothCodecStatus status, int type) {
+        if (status == null) return false;
+        for (BluetoothCodecConfig cap : status.getCodecsSelectableCapabilities()) {
+            if (cap.getCodecType() == type
+                    && (cap.getChannelMode() & BluetoothCodecConfig.CHANNEL_MODE_STEREO) != 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ponytail: compares codec types only, the service also matches sample rate and bit depth
+    private int predictSharingCodec(String choice) {
+        if (!(mBluetoothA2dp instanceof BluetoothA2dp) || mPrimaryDevice == null || mSecondaryDevice == null) {
+            return -1;
+        }
+        BluetoothA2dp a2dp = (BluetoothA2dp) mBluetoothA2dp;
+        BluetoothCodecStatus prim = a2dp.getCodecStatus(mPrimaryDevice);
+        BluetoothCodecStatus sec = a2dp.getCodecStatus(mSecondaryDevice);
+        String[] values = getResources().getStringArray(R.array.audio_share_codec_values);
+        for (int i = 1; i < values.length; i++) {
+            if (values[i].equals(choice)) {
+                int type = SHARING_CODEC_ORDER[i - 1];
+                if (supportsCodec(prim, type) && supportsCodec(sec, type)) return type;
+            }
+        }
+        for (int type : SHARING_CODEC_ORDER) {
+            if (supportsCodec(prim, type) && supportsCodec(sec, type)) return type;
+        }
+        return -1;
+    }
+
+    private void refreshSharingCodecSummary() {
+        if (mSharingCodecPref == null || !isAdded()) return;
+        String choice = mSharingCodecPref.getValue() != null ? mSharingCodecPref.getValue() : "auto";
+        String label = String.valueOf(mSharingCodecPref.getEntry());
+        String result = null;
+        try {
+            if (mIsSharingActive && mBluetoothA2dp instanceof BluetoothA2dp && mPrimaryDevice != null) {
+                BluetoothCodecStatus status = ((BluetoothA2dp) mBluetoothA2dp).getCodecStatus(mPrimaryDevice);
+                if (status != null && status.getCodecConfig() != null) {
+                    result = getString(R.string.audio_share_codec_in_use,
+                            codecTypeName(status.getCodecConfig().getCodecType()));
+                }
+            } else {
+                int type = predictSharingCodec(choice);
+                result = type != -1
+                        ? getString(R.string.audio_share_codec_will_use, codecTypeName(type))
+                        : getString(R.string.audio_share_codec_pick_devices);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "refreshSharingCodecSummary: " + t.getMessage());
+        }
+        mSharingCodecPref.setSummary(result != null ? label + "\n" + result : label);
+    }
+
     /**
      * Reads the current A2DP codec from the stack for mPrimaryDevice and mSecondaryDevice
      * and updates the respective codec preferences so the user sees live negotiated codecs.
      */
     private void refreshCodecInfo() {
-        // --- Primary Device Codec ---
-        if (mCodecInfoPref != null) {
-            if (!(mBluetoothA2dp instanceof BluetoothA2dp) || mPrimaryDevice == null) {
-                mCodecInfoPref.setSummary(R.string.audio_share_codec_not_connected);
-            } else {
-                try {
-                    BluetoothCodecStatus status =
-                            ((BluetoothA2dp) mBluetoothA2dp).getCodecStatus(mPrimaryDevice);
-                    if (status != null && status.getCodecConfig() != null) {
-                        BluetoothCodecConfig cfg = status.getCodecConfig();
-                        String name = codecTypeName(cfg.getCodecType());
-                        String sr = sampleRateString(cfg.getSampleRate());
-                        String bits = bitsPerSampleString(cfg.getBitsPerSample());
-                        String ch = channelModeString(cfg.getChannelMode());
-                        StringBuilder sb = new StringBuilder(name);
-                        if (!sr.isEmpty()) sb.append(" \u2022 ").append(sr);
-                        if (!bits.isEmpty()) sb.append(" \u2022 ").append(bits);
-                        if (!ch.isEmpty()) sb.append(" \u2022 ").append(ch);
-                        mCodecInfoPref.setSummary(sb.toString());
-                    } else {
-                        mCodecInfoPref.setSummary("Unknown");
-                    }
-                } catch (Throwable t) {
-                    Log.w(TAG, "refreshCodecInfo primary: " + t.getMessage());
-                    mCodecInfoPref.setSummary("N/A");
-                }
-            }
+        mPrimaryCodecText = codecLine(mPrimaryDevice);
+        mSecondaryCodecText = codecLine(mSecondaryDevice);
+        if (mPrimaryDeviceInfo != null && mPrimaryDevice != null) {
+            int battery = mPrimaryDevice.getBatteryLevel();
+            String battStr = (battery >= 0) ? (" \u2022 " + battery + "%") : "";
+            mPrimaryDeviceInfo.setSummary(withCodec(getDeviceDisplayName(mPrimaryDevice) + battStr,
+                    mPrimaryCodecText));
         }
-
-        // --- Secondary Device Codec ---
-        if (mSecondaryCodecInfoPref != null) {
-            if (mSecondaryDevice == null) {
-                mSecondaryCodecInfoPref.setSummary(R.string.audio_share_secondary_codec_not_connected);
-            } else if (mIsSharingActive) {
-                mSecondaryCodecInfoPref.setSummary("SBC \u2022 44.1 kHz \u2022 16-bit \u2022 Stereo (Sharing)");
-            } else if (mBluetoothA2dp instanceof BluetoothA2dp) {
-                try {
-                    BluetoothCodecStatus secStatus =
-                            ((BluetoothA2dp) mBluetoothA2dp).getCodecStatus(mSecondaryDevice);
-                    if (secStatus != null && secStatus.getCodecConfig() != null) {
-                        BluetoothCodecConfig cfg = secStatus.getCodecConfig();
-                        String name = codecTypeName(cfg.getCodecType());
-                        String sr = sampleRateString(cfg.getSampleRate());
-                        String bits = bitsPerSampleString(cfg.getBitsPerSample());
-                        String ch = channelModeString(cfg.getChannelMode());
-                        StringBuilder sb = new StringBuilder(name);
-                        if (!sr.isEmpty()) sb.append(" \u2022 ").append(sr);
-                        if (!bits.isEmpty()) sb.append(" \u2022 ").append(bits);
-                        if (!ch.isEmpty()) sb.append(" \u2022 ").append(ch);
-                        sb.append(" (Standby)");
-                        mSecondaryCodecInfoPref.setSummary(sb.toString());
-                    } else {
-                        mSecondaryCodecInfoPref.setSummary(R.string.audio_share_secondary_codec_idle);
-                    }
-                } catch (Throwable t) {
-                    Log.w(TAG, "refreshCodecInfo secondary: " + t.getMessage());
-                    mSecondaryCodecInfoPref.setSummary(R.string.audio_share_secondary_codec_idle);
-                }
-            } else {
-                mSecondaryCodecInfoPref.setSummary(R.string.audio_share_secondary_codec_idle);
-            }
-        }
-
+        updateSecondarySummary(mSecondarySummaryText);
         updateHardwareEngineDebugInfo();
+    }
+
+    // "AAC \u2022 44.1 kHz \u2022 16-bit \u2022 Stereo" for a connected headset, null if unknown
+    private String codecLine(BluetoothDevice device) {
+        if (device == null || !(mBluetoothA2dp instanceof BluetoothA2dp)) return null;
+        try {
+            BluetoothCodecStatus status = ((BluetoothA2dp) mBluetoothA2dp).getCodecStatus(device);
+            if (status == null || status.getCodecConfig() == null) return null;
+            BluetoothCodecConfig cfg = status.getCodecConfig();
+            StringBuilder sb = new StringBuilder(codecTypeName(cfg.getCodecType()));
+            for (String part : new String[] {sampleRateString(cfg.getSampleRate()),
+                    bitsPerSampleString(cfg.getBitsPerSample()), channelModeString(cfg.getChannelMode())}) {
+                if (!part.isEmpty()) sb.append(" \u2022 ").append(part);
+            }
+            return sb.toString();
+        } catch (Throwable t) {
+            Log.w(TAG, "codecLine: " + t.getMessage());
+            return null;
+        }
+    }
+
+    private static String withCodec(String text, String codec) {
+        if (text == null) return codec;
+        return codec != null ? text + "\n" + codec : text;
+    }
+
+    private static String adjustProp(BluetoothDevice device) {
+        return PROP_ADJ_PREFIX + device.getAddress().replace(":", "").toUpperCase(Locale.ROOT);
+    }
+
+    // The adjustment slider of one headset: titled with its name, its stored value, hidden without
+    // a headset or with lip sync off
+    private void refreshAdjustPref(AudioVolumePreference pref, BluetoothDevice device,
+            boolean lipsyncOn, boolean enabled) {
+        if (pref == null) return;
+        pref.setVisible(lipsyncOn && device != null);
+        if (device == null) return;
+        pref.setTitle(getString(R.string.audio_share_adj_title, getDeviceDisplayName(device)));
+        pref.setValue(android.os.SystemProperties.getInt(adjustProp(device), 0));
+        pref.setEnabled(enabled);
+    }
+
+    // Lip sync mode line: what the mode uses, and while sharing the hold the stack applies now
+    private void refreshLipsyncSummary() {
+        if (mLipsyncModePref == null || !isAdded()) return;
+        String label = String.valueOf(mLipsyncModePref.getEntry());
+        boolean auto = "auto".equals(mLipsyncModePref.getValue());
+        String detail;
+        if (!mIsSharingActive) {
+            detail = getString(auto ? R.string.audio_share_lipsync_auto_idle
+                    : R.string.audio_share_lipsync_manual_idle);
+        } else {
+            int hold = android.os.SystemProperties.getInt(PROP_HOLD_MS, 0);
+            detail = hold > 0 ? getString(R.string.audio_share_lipsync_hold_second, hold)
+                    : hold < 0 ? getString(R.string.audio_share_lipsync_hold_main, -hold)
+                    : getString(R.string.audio_share_lipsync_in_step);
+        }
+        mLipsyncModePref.setSummary(label + "\n" + detail);
     }
 
     private void updateHardwareEngineDebugInfo() {
@@ -1082,19 +1215,16 @@ public class AudioShareSettingsFragment extends PreferenceFragmentCompat
         boolean offloadDisabled = android.os.SystemProperties.getBoolean("persist.bluetooth.a2dp_offload.disabled", false);
         boolean masterOn = mMasterSwitch != null && mMasterSwitch.isChecked();
         String engine = offloadDisabled
-                ? "Fluoride Software Encoding (Dual-A2DP ready)"
-                : "Qualcomm Hexagon DSP Offload";
-        String primCodec = (mCodecInfoPref != null && mCodecInfoPref.getSummary() != null)
-                ? mCodecInfoPref.getSummary().toString()
-                : "None";
-        String secCodec = (mSecondaryCodecInfoPref != null && mSecondaryCodecInfoPref.getSummary() != null)
-                ? mSecondaryCodecInfoPref.getSummary().toString()
-                : "None";
+                ? "Fluoride Software Encoding"
+                : "Qualcomm Hexagon DSP Offload (software encoding while sharing)";
+        String primCodec = mPrimaryCodecText != null ? mPrimaryCodecText : "None";
+        String secCodec = mSecondaryCodecText != null ? mSecondaryCodecText : "None";
 
         StringBuilder sb = new StringBuilder();
         sb.append("• Engine: ").append(engine).append("\n");
         sb.append("• Prop: persist.bluetooth.a2dp_offload.disabled=").append(offloadDisabled).append("\n");
-        sb.append("• Master Switch: ").append(masterOn ? "Enabled (SBC enforced)" : "Disabled").append("\n");
+        sb.append("• Audio Sharing: ").append(masterOn ? "On" : "Off").append("\n");
+        sb.append("• Sharing codec: ").append(android.os.SystemProperties.get(PROP_SHARING_CODEC, "auto")).append("\n");
         sb.append("• Sharing: ").append(mIsSharingActive ? "Active (Dual Stream)" : "Standby").append("\n");
         sb.append("• Primary: ").append(primCodec).append("\n");
         sb.append("• Secondary: ").append(secCodec);

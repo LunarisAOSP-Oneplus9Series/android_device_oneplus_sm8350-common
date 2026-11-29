@@ -145,13 +145,6 @@ public class AudioShareTileService extends TileService {
             return;
         }
 
-        boolean offloadDisabled = android.os.SystemProperties.getBoolean("persist.bluetooth.a2dp_offload.disabled", false);
-        if (!offloadDisabled) {
-            Toast.makeText(this, R.string.audio_share_hw_offload_must_be_disabled, Toast.LENGTH_LONG).show();
-            launchActivity();
-            return;
-        }
-
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
         boolean isSharing = mSharingManager.inSharingMode();
 
