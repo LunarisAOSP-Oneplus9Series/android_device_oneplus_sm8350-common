@@ -1,3 +1,6 @@
+# Additional security settings (pinned at packages/apps/PrivacySettings)
+$(call inherit-product-if-exists, packages/apps/PrivacySettings/privacysettings.mk)
+
 # DeviceAsWebcam
 TARGET_BUILD_DEVICE_AS_WEBCAM := true
 
