@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: varakumar02 <tony_1@riseup.net>
+Date: Mon, 30 Nov 2026 01:28:13 +0530
+Subject: [PATCH] [privacy] show Additional security in Settings next to
+ OnePlus settings
+
+The app now has its own entry in Settings > System, right above OnePlus
+settings, with a shield icon and a short summary. The app is renamed to
+Additional security.
+
+Signed-off-by: varakumar02 <tony_1@riseup.net>
+---
+ AndroidManifest.xml                   | 19 ++++++++++++++++++-
+ res/drawable/ic_settings_security.xml | 11 +++++++++++
+ res/values/strings.xml                |  3 ++-
+ 3 files changed, 31 insertions(+), 2 deletions(-)
+ create mode 100644 res/drawable/ic_settings_security.xml
+
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 64f3a81..507d447 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -27,7 +27,24 @@
+         <activity
+             android:name=".PrivacyActivity"
+             android:label="@string/app_name"
+-            android:exported="true" />
++            android:exported="true">
++            <!-- Settings > System, right above OnePlus settings (order -265) -->
++            <intent-filter>
++                <action android:name="com.android.settings.action.EXTRA_SETTINGS" />
++            </intent-filter>
++            <meta-data
++                android:name="com.android.settings.order"
++                android:value="-264" />
++            <meta-data
++                android:name="com.android.settings.icon"
++                android:resource="@drawable/ic_settings_security" />
++            <meta-data
++                android:name="com.android.settings.category"
++                android:value="com.android.settings.category.ia.system" />
++            <meta-data
++                android:name="com.android.settings.summary"
++                android:resource="@string/settings_summary" />
++        </activity>
+ 
+         <!-- Settings search indexes privacy.xml through this provider -->
+         <provider
+diff --git a/res/drawable/ic_settings_security.xml b/res/drawable/ic_settings_security.xml
+new file mode 100644
+index 0000000..8796a48
+--- /dev/null
++++ b/res/drawable/ic_settings_security.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24"
++    android:tint="?android:attr/colorControlNormal">
++    <path
++        android:fillColor="@android:color/white"
++        android:pathData="M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V5L12,1zM10,17l-4,-4 1.41,-1.41L10,14.17l6.59,-6.59L18,9l-8,8z" />
++</vector>
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 8cc65e1..1707402 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -1,6 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name">Advanced protection</string>
++    <string name="app_name">Additional security</string>
++    <string name="settings_summary">Duress PIN, auto reboot, link and ad ID tracking</string>
+ 
+     <string name="cat_lock">Lock screen</string>
+     <string name="usb_restrict_title">USB data protection</string>
