@@ -32,7 +32,7 @@ index 64f3a81..507d447 100644
 +            </intent-filter>
 +            <meta-data
 +                android:name="com.android.settings.order"
-+                android:value="-264" />
++                android:value="-266" />
 +            <meta-data
 +                android:name="com.android.settings.icon"
 +                android:resource="@drawable/ic_settings_security" />
