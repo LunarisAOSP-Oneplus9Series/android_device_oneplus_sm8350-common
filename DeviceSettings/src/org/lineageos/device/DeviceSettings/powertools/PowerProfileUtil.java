@@ -76,7 +76,7 @@ public class PowerProfileUtil {
         PROFILE_DEFAULTS.put(KEY_CPU_BIG_GOVERNOR,    new String[]{"schedutil", "schedutil", "schedutil"});
         PROFILE_DEFAULTS.put(KEY_CPU_PRIME_GOVERNOR,  new String[]{"schedutil", "schedutil", "schedutil"});
         PROFILE_DEFAULTS.put(KEY_GPU_GOVERNOR,        new String[]{"userspace", "msm-adreno-tz", "performance"});
-        PROFILE_DEFAULTS.put(KEY_IO_SCHEDULER,        new String[]{"adios", "adios", "adios"});
+        PROFILE_DEFAULTS.put(KEY_IO_SCHEDULER,        new String[]{"mq-deadline", "adios", "ssg"});
         
         PROFILE_DEFAULTS.put(KEY_CPU_LITTLE_MIN_FREQ, new String[]{"300000", "300000", "300000"});
         PROFILE_DEFAULTS.put(KEY_CPU_BIG_MIN_FREQ,    new String[]{"710400", "710400", "844800"});

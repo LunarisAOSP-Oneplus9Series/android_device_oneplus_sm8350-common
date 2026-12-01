@@ -251,6 +251,7 @@
         <item>BFQ</item>
         <item>Kyber</item>
         <item>MQ-Deadline</item>
+        <item>SSG</item>
     </string-array>
 
     <string-array name="io_scheduler_values" translatable="false">
@@ -258,6 +259,7 @@
         <item>bfq</item>
         <item>kyber</item>
         <item>mq-deadline</item>
+        <item>ssg</item>
     </string-array>
 
     <!-- Powertools: TCP Congestion Control -->
