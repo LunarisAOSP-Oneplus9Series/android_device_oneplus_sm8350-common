@@ -141,6 +141,7 @@ public final class KernelOptionUtils {
         if ("msm-adreno-tz".equals(raw)) return "MSM Adreno TZ";
         if ("simple_ondemand".equals(raw)) return "Simple Ondemand";
         if ("mq-deadline".equals(raw)) return "MQ-Deadline";
+        if ("adios".equals(raw)) return "ADIOS";
         if ("schedutil".equals(raw)) return "Schedutil";
         if (raw == null || raw.isEmpty()) return "";
         if (raw.length() <= 4) return raw.toUpperCase();

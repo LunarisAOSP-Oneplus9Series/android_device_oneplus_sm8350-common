@@ -247,12 +247,14 @@
 
     
     <string-array name="io_scheduler_entries" translatable="false">
+        <item>ADIOS</item>
         <item>BFQ</item>
         <item>Kyber</item>
         <item>MQ-Deadline</item>
     </string-array>
 
     <string-array name="io_scheduler_values" translatable="false">
+        <item>adios</item>
         <item>bfq</item>
         <item>kyber</item>
         <item>mq-deadline</item>
