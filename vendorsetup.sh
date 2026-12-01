@@ -66,6 +66,9 @@ apply_patch() {
 apply_patch "hardware/google/pixel" "hardware_google_pixel_libperfmgr_release_disabled_requests.patch" "libperfmgr: release disabled boost requests" || { return 1 2>/dev/null || exit 1; }
 apply_patch "hardware/lineage/interfaces" "hardware_lineage_interfaces_power_profile_hints.patch" "Power HAL: apply the selected device profile" || { return 1 2>/dev/null || exit 1; }
 
+# Apply patches to system/core
+apply_patch "system/core" "system_core_init_keep_adb_insecure.patch" "init: keep ro.adb.secure=0 when the build sets it (userdebug/eng adb without the Allow prompt)"
+
 # Apply patches to frameworks/base
 apply_patch "frameworks/base" "frameworks_base_camera2_high_speed_ranges_from_supported_target.patch" "camera2: take high speed fps ranges from a supported target"
 apply_patch "frameworks/base" "frameworks_base_appwidget_no_state_load_while_locked.patch" "AppWidgetService: do not load or save widget state for a credential-locked user"

@@ -1,0 +1,35 @@
+From 47961047b4da64bd999397c00e6b7d1af482accc Mon Sep 17 00:00:00 2001
+From: varakumar02 <tony_1@riseup.net>
+Date: Tue, 1 Dec 2026 13:38:00 +0530
+Subject: [PATCH] [init] keep ro.adb.secure=0 when the build sets it
+
+The SafetyNet spoof no longer turns adb authentication back on for builds
+that switch it off on purpose (WITH_ADB_INSECURE, userdebug and eng on the
+OnePlus 9 series). All other spoofed props are unchanged.
+---
+ init/property_service.cpp | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/init/property_service.cpp b/init/property_service.cpp
+index c417c6a..efdfef1 100644
+--- a/init/property_service.cpp
++++ b/init/property_service.cpp
+@@ -1212,7 +1212,15 @@ static void SetSafetyNetProps() {
+         {"ro.build.selinux.enforce", "1"}
+     };
+ 
++    // A build that turns adb authentication off on purpose (WITH_ADB_INSECURE puts
++    // ro.adb.secure=0 in its build props) keeps it; everything else is still spoofed.
++    const bool keep_adb_insecure = android::base::GetProperty("ro.adb.secure", "") == "0";
++
+     for (const auto& [name, value] : props) {
++        if (keep_adb_insecure && std::string(name) == "ro.adb.secure") {
++            LOG(INFO) << "Keeping 'ro.adb.secure' at '0' as set by the build";
++            continue;
++        }
+         res = PropertySetNoSocket(name, value, &error);
+         if (res == PROP_SUCCESS) {
+             LOG(INFO) << "Property '" << name << "' set successfully to '" << value << "'";
+-- 
+2.56.1
+
