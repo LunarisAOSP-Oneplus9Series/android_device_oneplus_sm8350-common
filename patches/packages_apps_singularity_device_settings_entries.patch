@@ -1,0 +1,52 @@
+From e63dcb73a0b1e1a86d93b68812165e1d41504b9a Mon Sep 17 00:00:00 2001
+From: varakumar02 <tony_1@riseup.net>
+Date: Tue, 1 Dec 2026 11:43:32 +0530
+Subject: [PATCH] [Singularity] add OnePlus settings and Additional security
+
+Settings > Singularity gets a third group with OnePlus settings and
+Additional security, which open the device's own settings apps.
+---
+ res/xml/lunaris_settings.xml | 29 ++++++++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+
+diff --git a/res/xml/lunaris_settings.xml b/res/xml/lunaris_settings.xml
+index ccb1925..5a43e64 100644
+--- a/res/xml/lunaris_settings.xml
++++ b/res/xml/lunaris_settings.xml
+@@ -79,4 +79,33 @@
+             
+     </com.android.settingslib.widget.UntitledPreferenceCategory>
+ 
++    <com.android.settingslib.widget.UntitledPreferenceCategory
++        android:key="singularity_device_category">
++
++        <!-- OnePlus settings (DeviceSettings) -->
++        <Preference
++            android:key="oneplus_settings"
++            android:title="OnePlus settings"
++            android:summary="Adjust OnePlus specific device settings"
++            android:icon="@drawable/ic_devices_other">
++            <intent
++                android:action="android.intent.action.MAIN"
++                android:targetPackage="org.lineageos.device.DeviceSettings"
++                android:targetClass="org.lineageos.device.DeviceSettings.DeviceSettingsActivity" />
++        </Preference>
++
++        <!-- Additional security (PrivacySettings) -->
++        <Preference
++            android:key="additional_security"
++            android:title="Additional security"
++            android:summary="Duress PIN, auto reboot, link and ad ID tracking"
++            android:icon="@drawable/ic_homepage_security">
++            <intent
++                android:action="android.intent.action.MAIN"
++                android:targetPackage="org.aox.privacy"
++                android:targetClass="org.aox.privacy.PrivacyActivity" />
++        </Preference>
++
++    </com.android.settingslib.widget.UntitledPreferenceCategory>
++
+ </PreferenceScreen>
+-- 
+2.56.1
+

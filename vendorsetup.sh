@@ -88,6 +88,7 @@ apply_patch "hardware/qcom-caf/sm8350/audio" "hardware_qcom_caf_sm8350_audio_a2d
 
 # Apply Singularity Settings & Health HAL suspend audit fixes
 apply_patch "packages/apps/Singularity" "packages_apps_singularity_playintegrityfix_lifecycle_safety.patch" "PlayIntegrityFix: guard coroutines and UI updates against detached fragment lifecycle"
+apply_patch "packages/apps/Singularity" "packages_apps_singularity_device_settings_entries.patch" "Singularity: OnePlus settings and Additional security entries"
 apply_patch "vendor/qcom/opensource/healthd-ext" "vendor_qcom_opensource_healthd_ext_disable_periodic_chores_slow.patch" "healthd-ext: disarm periodic 10-minute timerfd alarm in suspend on battery"
 apply_patch "frameworks/base" "frameworks_base_allow_app_downgrade.patch" "PackageInstaller/PMS: allow installing a lower versionCode over an existing app instead of failing INSTALL_FAILED_VERSION_DOWNGRADE"
 apply_patch "packages/apps/LineageParts" "lineageparts_advanced_reboot_default_on.patch" "Power menu settings: default the Advanced restart switch preference to checked, matching the PowerMenuUtils default"
@@ -99,7 +100,7 @@ apply_patch "frameworks/base" "frameworks_base_permission_revoke_ad_id.patch" "A
 apply_patch "vendor/qcom/opensource/interfaces" "vendor_qcom_opensource_interfaces_bluetooth_audio_apex_bt.patch" "bluetooth_audio@2.0/2.1: make the HIDL libs available to com.android.bt instead of com.android.btservices (the pre-Android 16 Bluetooth APEX name, no longer a module), so the Bluetooth module's A2DP offload client can link them"
 apply_patch "packages/modules/common" "packages_modules_common_allowed_deps_qti_bluetooth_audio.patch" "allowed_deps.txt: allow vendor.qti.hardware.bluetooth_audio@2.0/2.1 in updatable APEXes, linked by the Bluetooth module A2DP offload client"
 apply_patch "frameworks/base" "frameworks_base_pdb_oem_unlock_default_on.patch" "PersistentDataBlockService: default OEM unlock to allowed when the FRP partition is blank/invalid (first boot or after a wipe), since there is no build-time seed for the OEM-unlock bit; the user can still turn it off in Settings"
-apply_patch "packages/apps/PrivacySettings" "packages_apps_privacysettings_settings_system_entry.patch" "PrivacySettings: Additional security entry in Settings > System, right above OnePlus settings"
+apply_patch "packages/apps/PrivacySettings" "packages_apps_privacysettings_app_name.patch" "PrivacySettings: rename the app to Additional security"
 
 
 

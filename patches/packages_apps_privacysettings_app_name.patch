@@ -1,0 +1,26 @@
+From f74984ef078bbab99a99a061feff01da003c218b Mon Sep 17 00:00:00 2001
+From: varakumar02 <tony_1@riseup.net>
+Date: Tue, 1 Dec 2026 11:44:36 +0530
+Subject: [PATCH] [privacy] rename the app to Additional security
+
+The app title (shown in Settings > Singularity and in the app itself) is
+now Additional security.
+---
+ res/values/strings.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 8cc65e1..e28c595 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name">Advanced protection</string>
++    <string name="app_name">Additional security</string>
+ 
+     <string name="cat_lock">Lock screen</string>
+     <string name="usb_restrict_title">USB data protection</string>
+-- 
+2.56.1
+
