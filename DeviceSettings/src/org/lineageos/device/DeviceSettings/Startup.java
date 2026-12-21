@@ -62,7 +62,7 @@ public final class Startup extends BroadcastReceiver {
                     android.net.ConnectivitySettingsManager.setMobileDataPreferredUids(context,
                             java.util.Collections.emptySet());
                 }
-                org.lineageos.device.DeviceSettings.network.NetworkBandsFragment.restoreNrModeSettings(context);
+                org.lineageos.device.DeviceSettings.network.BandAuto.sync(context);
 
                 android.os.UserManager userManager = context.getSystemService(android.os.UserManager.class);
                 if (userManager == null || userManager.isUserUnlocked()) {
