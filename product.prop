@@ -13,3 +13,6 @@ ro.opa.device_model_id=ga-oplus-skill-os121-211011
  
 # maintainer
 ro.lunaris.maintainer= P Ř /\ T I=I /\ P | @SuperJammy
+
+# Display cutout menu: "Render apps below cutout area"
+ro.support_hide_display_cutout=true

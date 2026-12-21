@@ -104,6 +104,7 @@ apply_patch "vendor/qcom/opensource/interfaces" "vendor_qcom_opensource_interfac
 apply_patch "packages/modules/common" "packages_modules_common_allowed_deps_qti_bluetooth_audio.patch" "allowed_deps.txt: allow vendor.qti.hardware.bluetooth_audio@2.0/2.1 in updatable APEXes, linked by the Bluetooth module A2DP offload client"
 apply_patch "frameworks/base" "frameworks_base_pdb_oem_unlock_default_on.patch" "PersistentDataBlockService: default OEM unlock to allowed when the FRP partition is blank/invalid (first boot or after a wipe), since there is no build-time seed for the OEM-unlock bit; the user can still turn it off in Settings"
 apply_patch "packages/apps/PrivacySettings" "packages_apps_privacysettings_app_name.patch" "PrivacySettings: rename the app to Additional security"
+apply_patch "frameworks/base" "frameworks_base_display_cutout.patch" "Display cutout: tell the apps again once the display knows the new cutout, so the status bar follows and comes back to its height; ship Hide and Render apps below cutout area"
 
 
 
