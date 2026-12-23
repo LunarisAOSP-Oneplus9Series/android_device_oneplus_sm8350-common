@@ -1,0 +1,28 @@
+diff --git a/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp b/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp
+index ec291d8..b34bd19 100644
+--- a/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp
++++ b/services/core/jni/com_android_server_am_CachedAppOptimizer.cpp
+@@ -465,6 +465,9 @@ static void compactMemcg(int uid, int pid, int compactionFlags) {
+ static void com_android_server_am_CachedAppOptimizer_compactSystem(JNIEnv *, jobject,
+                                                                   jlong token) {
+     const uint64_t generation = static_cast<uint64_t>(token);
++    // Kernels without memory.reclaim (before 5.19) or without memcgs below the root cannot
++    // compact through memcg: fall back to process_madvise, like app compaction does.
++    static const bool memcgValid = isProfileValidForProcess("CompactFull", getuid(), getpid());
+     std::unique_ptr<DIR, decltype(&closedir)> proc(opendir("/proc"), closedir);
+     if (!proc) {
+         return;
+@@ -502,7 +505,12 @@ static void com_android_server_am_CachedAppOptimizer_compactSystem(JNIEnv *, job
+         if (compactionGeneration.load() != generation) {
+             return;
+         }
+-        compactMemcg(status_info.st_uid, pid, COMPACT_ACTION_ANON_FLAG | COMPACT_ACTION_FILE_FLAG);
++        if (memcgValid) {
++            compactMemcg(status_info.st_uid, pid,
++                         COMPACT_ACTION_ANON_FLAG | COMPACT_ACTION_FILE_FLAG);
++        } else {
++            compactProcess(pid, COMPACT_ACTION_ANON_FLAG | COMPACT_ACTION_FILE_FLAG, generation);
++        }
+     }
+ }
+ 

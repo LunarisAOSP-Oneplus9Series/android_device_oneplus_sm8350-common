@@ -105,6 +105,7 @@ apply_patch "packages/modules/common" "packages_modules_common_allowed_deps_qti_
 apply_patch "frameworks/base" "frameworks_base_pdb_oem_unlock_default_on.patch" "PersistentDataBlockService: default OEM unlock to allowed when the FRP partition is blank/invalid (first boot or after a wipe), since there is no build-time seed for the OEM-unlock bit; the user can still turn it off in Settings"
 apply_patch "packages/apps/PrivacySettings" "packages_apps_privacysettings_app_name.patch" "PrivacySettings: rename the app to Additional security"
 apply_patch "frameworks/base" "frameworks_base_display_cutout.patch" "Display cutout: tell the apps again once the display knows the new cutout, so the status bar follows and comes back to its height; ship Hide and Render apps below cutout area"
+apply_patch "frameworks/base" "frameworks_base_cachedappoptimizer_system_compaction_fallback.patch" "CachedAppOptimizer: system compaction falls back to process_madvise when memcg compaction is not available (no memory.reclaim before kernel 5.19), instead of failing on every system process"
 
 
 
