@@ -349,12 +349,9 @@ PRODUCT_COPY_FILES += \
 
 $(call inherit-product, hardware/oplus/oplus-fwk/oplus-fwk.mk)
 
-# Thermal HAL
+# Thermal
 PRODUCT_PACKAGES += \
-    android.hardware.thermal-service.pixel
-
-PRODUCT_COPY_FILES += \
-    $(LOCAL_PATH)/configs/thermal_info_config.json:$(TARGET_COPY_OUT_VENDOR)/etc/thermal_info_config.json
+    android.hardware.thermal-service.qti
 
 # Touch
 PRODUCT_PACKAGES += \
