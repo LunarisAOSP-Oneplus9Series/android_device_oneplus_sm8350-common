@@ -1,0 +1,43 @@
+diff --git a/services/camera/libcameraservice/ext/CameraServiceExtFactory.cpp b/services/camera/libcameraservice/ext/CameraServiceExtFactory.cpp
+index df12292..77ac023 100644
+--- a/services/camera/libcameraservice/ext/CameraServiceExtFactory.cpp
++++ b/services/camera/libcameraservice/ext/CameraServiceExtFactory.cpp
+@@ -1,5 +1,6 @@
+ #include "CameraServiceExtFactory.h"
+ #include <dlfcn.h>
++#include <unistd.h>
+ #include <log/log.h>
+ 
+ namespace android {
+@@ -8,10 +9,21 @@ void* CameraServiceExtFactory::sFunctionTable = nullptr;
+ void* CameraServiceExtFactory::sExtObject = nullptr;
+ int (*CameraServiceExtFactory::sOnTransactFunc)(void*, uint32_t, const Parcel&, Parcel*, uint32_t) = nullptr;
+ 
++// libcsextimpl.so only ships with newer OxygenOS camera stacks. Without it, load once and stay
++// quiet instead of retrying the dlopen and logging on every camera call.
++static bool sLoadAttempted = false;
++static bool sExtAbsent = false;
++
+ void CameraServiceExtFactory::ensureLoaded() {
+-    if (sFunctionTable != nullptr) return;
++    if (sFunctionTable != nullptr || sLoadAttempted) return;
++    sLoadAttempted = true;
+ 
+     const char* libPath = "system_ext/lib64/libcsextimpl.so";
++    if (access("/system_ext/lib64/libcsextimpl.so", F_OK) != 0) {
++        sExtAbsent = true;
++        ALOGI("CameraServiceExtFactory: libcsextimpl.so not installed, extension disabled");
++        return;
++    }
+     void* handle = dlopen(libPath, RTLD_NOW);
+     if (handle == nullptr) {
+         ALOGE("CameraServiceExtFactory: dlopen failed: %s", dlerror());
+@@ -74,7 +86,7 @@ int CameraServiceExtFactory::onTransact(uint32_t code, const Parcel& data, Parce
+     ensureLoaded();
+     if (sExtObject == nullptr) {
+         if (sFunctionTable == nullptr) {
+-            ALOGE("CameraServiceExtFactory::onTransact: extension not loaded");
++            if (!sExtAbsent) ALOGE("CameraServiceExtFactory::onTransact: extension not loaded");
+             return -1;
+         }
+         void* actualFunc = *(void**)sFunctionTable;
