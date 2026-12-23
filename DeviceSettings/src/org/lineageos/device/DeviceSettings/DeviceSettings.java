@@ -54,6 +54,7 @@ import org.lineageos.device.DeviceSettings.dock.SmartDockService;
 import org.lineageos.device.DeviceSettings.powertools.PowerProfileUtil;
 import org.lineageos.internal.util.FileUtils;
 import org.lineageos.device.DeviceSettings.bluetooth.CodecLockService;
+import org.lineageos.device.DeviceSettings.camera.CameraAppsFragment;
 import org.lineageos.device.DeviceSettings.iris.IrisMemcService;
 import org.lineageos.device.DeviceSettings.network.DualWifi;
 
@@ -68,6 +69,7 @@ public class DeviceSettings extends SettingsBasePreferenceFragment
     private static final String KEY_GAME_SWITCH = "game_mode";
     private static final String KEY_EDGE_TOUCH = "edge_touch";
     private static final String KEY_USB2_SWITCH = "usb2_fast_charge";
+    private static final String KEY_CAMERA_EXTENSION = "camera_extension_support";
     private static final String KEY_VIBSTRENGTH = "vib_strength";
     private static final String KEY_DOCK_SIDEBAR_ENABLE = SmartDockService.KEY_DOCK_ENABLE;
     private static final String KEY_DUAL_WIFI_ENTRY = "dual_wifi_entry";
@@ -160,6 +162,14 @@ public class DeviceSettings extends SettingsBasePreferenceFragment
         mGameModeSwitch = bindSwitchPref(KEY_GAME_SWITCH, FILE_GAME);
         mEdgeTouchSwitch = bindSwitchPref(KEY_EDGE_TOUCH, FILE_EDGE);
         mUSB2FastChargeModeSwitch = bindSwitchPref(KEY_USB2_SWITCH, FILE_FAST_CHARGE);
+
+        SwitchPreferenceCompat cameraExtension = findPreference(KEY_CAMERA_EXTENSION);
+        cameraExtension.setChecked(SystemProperties.getBoolean(CameraAppsFragment.PROP_ENABLED, true));
+        cameraExtension.setOnPreferenceChangeListener((pref, value) -> {
+            SystemProperties.set(CameraAppsFragment.PROP_ENABLED, (Boolean) value ? "true" : "false");
+            CameraAppsFragment.restartPickedApps(getContext());
+            return true;
+        });
 
         mAptxLowLatencySwitch = findPreference(KEY_APTX_LOW_LATENCY);
         mAptxLowLatencySwitch.setEnabled(false);
