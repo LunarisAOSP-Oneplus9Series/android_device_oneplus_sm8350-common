@@ -31,7 +31,7 @@ public class PowerProfileTileService extends TileService {
 
     
     private static final int[] TILE_STATES = {
-        Tile.STATE_INACTIVE, // 0: Saver
+        Tile.STATE_ACTIVE,   // 0: Saver
         Tile.STATE_INACTIVE, // 1: Balance
         Tile.STATE_ACTIVE,   // 2: Performance
         Tile.STATE_INACTIVE, // 3: Unused
