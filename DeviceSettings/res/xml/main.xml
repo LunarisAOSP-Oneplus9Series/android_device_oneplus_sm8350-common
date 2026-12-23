@@ -185,7 +185,6 @@
 
     </PreferenceCategory>
 
-</PreferenceScreen>
     <PreferenceCategory
         android:key="smart_dock"
         android:title="@string/dock_title">
