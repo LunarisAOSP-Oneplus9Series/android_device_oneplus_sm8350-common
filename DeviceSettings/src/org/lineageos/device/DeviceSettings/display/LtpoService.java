@@ -101,9 +101,16 @@ public class LtpoService extends Service {
                 public void onDisplayChanged(int displayId) {
                     if (displayId == Display.DEFAULT_DISPLAY) {
                         apply();
+                        mHandler.removeCallbacks(mRepeat);
+                        mHandler.postDelayed(mRepeat, REPEAT_DELAY_MS);
                     }
                 }
             };
+
+    // A request sent while the refresh rate is still being switched is refused or skipped, so
+    // it is repeated once the switch has settled.
+    private static final long REPEAT_DELAY_MS = 1000;
+    private final Runnable mRepeat = this::apply;
 
     // With the minimum held, a lower maximum picked by the user changes nothing on the display,
     // so the setting itself is watched.
