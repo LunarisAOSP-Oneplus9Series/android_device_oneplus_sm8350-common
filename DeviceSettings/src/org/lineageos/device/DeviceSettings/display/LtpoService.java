@@ -8,11 +8,14 @@ package org.lineageos.device.DeviceSettings.display;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.database.ContentObserver;
 import android.hardware.display.DisplayManager;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.NativeHandle;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
 
@@ -34,7 +37,8 @@ import vendor.display.config.V2_0.IDisplayConfigCallback;
  * mode 0x5C000000 | value, and hands value to the kernel (oplus_adfr_handle_auto_mode). The
  * kernel resets auto mode on every panel power-on and mode switch, so it is sent again after
  * each display change. Auto mode is only requested at 120 Hz, the one rate where the kernel
- * accepts the whole extended-frame range.
+ * accepts the whole extended-frame range, so the minimum refresh rate is held at 120 Hz
+ * meanwhile: the idle switch to 60 Hz would end auto mode on still content.
  */
 public class LtpoService extends Service {
 
@@ -43,6 +47,8 @@ public class LtpoService extends Service {
     public static final String KEY_LTPO = "ltpo";
     public static final String KEY_MIN_RATE = "ltpo_min_rate";
     private static final String DEFAULT_MIN_RATE = "10";
+    // The user's own min_refresh_rate while it is held at 120 Hz.
+    private static final String KEY_SAVED_MIN = "ltpo_saved_min_refresh_rate";
 
     // DisplayConfig opcode kSetQsyncMode (opcode_types.h).
     private static final int OP_SET_QSYNC_MODE = 36;
@@ -99,6 +105,10 @@ public class LtpoService extends Service {
                 }
             };
 
+    // With the minimum held, a lower maximum picked by the user changes nothing on the display,
+    // so the setting itself is watched.
+    private ContentObserver mPeakObserver;
+
     // The composer keeps the callback; nothing is expected on it.
     private final IDisplayConfigCallback.Stub mCallback = new IDisplayConfigCallback.Stub() {
         @Override
@@ -113,6 +123,14 @@ public class LtpoService extends Service {
         mThread.start();
         mHandler = new Handler(mThread.getLooper());
         getSystemService(DisplayManager.class).registerDisplayListener(mDisplayListener, mHandler);
+        mPeakObserver = new ContentObserver(mHandler) {
+            @Override
+            public void onChange(boolean selfChange) {
+                apply();
+            }
+        };
+        getContentResolver().registerContentObserver(
+                Settings.System.getUriFor(Settings.System.PEAK_REFRESH_RATE), false, mPeakObserver);
     }
 
     @Override
@@ -120,6 +138,7 @@ public class LtpoService extends Service {
         if (intent != null && ACTION_OFF.equals(intent.getAction())) {
             mHandler.post(() -> {
                 send(0);
+                holdRate(false);
                 stopSelf();
             });
             return START_NOT_STICKY;
@@ -130,6 +149,7 @@ public class LtpoService extends Service {
 
     @Override
     public void onDestroy() {
+        getContentResolver().unregisterContentObserver(mPeakObserver);
         getSystemService(DisplayManager.class).unregisterDisplayListener(mDisplayListener);
         mThread.quitSafely();
         super.onDestroy();
@@ -144,10 +164,30 @@ public class LtpoService extends Service {
         if (!isEnabled(this)) {
             return;
         }
+        holdRate(Settings.System.getFloat(getContentResolver(),
+                Settings.System.PEAK_REFRESH_RATE, PANEL_RATE) >= PANEL_RATE);
         Display display = getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
         boolean on = display != null && display.getState() == Display.STATE_ON
                 && Math.round(display.getRefreshRate()) == PANEL_RATE;
         send(on ? extendedFrames() : 0);
+    }
+
+    /** Holds the minimum refresh rate at 120 Hz, or gives the user's own value back. */
+    private void holdRate(boolean hold) {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        float min = Settings.System.getFloat(getContentResolver(),
+                Settings.System.MIN_REFRESH_RATE, 0f);
+        if (hold && min < PANEL_RATE) {
+            prefs.edit().putFloat(KEY_SAVED_MIN, min).commit();
+            Settings.System.putFloat(getContentResolver(),
+                    Settings.System.MIN_REFRESH_RATE, PANEL_RATE);
+        } else if (!hold && prefs.contains(KEY_SAVED_MIN)) {
+            if (min >= PANEL_RATE) {
+                Settings.System.putFloat(getContentResolver(),
+                        Settings.System.MIN_REFRESH_RATE, prefs.getFloat(KEY_SAVED_MIN, 0f));
+            }
+            prefs.edit().remove(KEY_SAVED_MIN).commit();
+        }
     }
 
     /** Frames the panel may repeat at 120 Hz: 119 gives 1 Hz, 11 gives 10 Hz. */
