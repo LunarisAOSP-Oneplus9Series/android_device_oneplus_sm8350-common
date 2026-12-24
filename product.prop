@@ -12,7 +12,7 @@ ro.bpf.kver_override=5.10.239
 ro.opa.device_model_id=ga-oplus-skill-os121-211011
  
 # maintainer
-ro.lunaris.maintainer= P Ř /\ T I=I /\ P | @SuperJammy
+ro.lunaris.maintainer=T๏иy | @Varakumar
 
 # Display cutout menu: "Render apps below cutout area"
 ro.support_hide_display_cutout=true
