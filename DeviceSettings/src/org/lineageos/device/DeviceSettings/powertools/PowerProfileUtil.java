@@ -245,7 +245,13 @@ public class PowerProfileUtil {
         }
 
         String[] values = PROFILE_DEFAULTS.get(key);
-        return values != null ? values[targetIndex] : "";
+        String value = values != null ? values[targetIndex] : "";
+        // 6.12 defaults to walt, 5.4 has no such governor and defaults to schedutil
+        if ("schedutil".equals(value)
+                && KernelOptionUtils.containsValue(getSysfsPathsForKey(key)[0], "walt", false)) {
+            return "walt";
+        }
+        return value;
     }
 
     /**
