@@ -90,7 +90,6 @@ apply_patch "hardware/qcom-caf/sm8350/audio" "hardware_qcom_caf_sm8350_audio_spa
 apply_patch "hardware/qcom-caf/sm8350/audio" "hardware_qcom_caf_sm8350_audio_a2dp_no_speaker_fallback.patch" "audio HAL: do not route A2DP streams to speaker during disconnect or device switch" || { return 1 2>/dev/null || exit 1; }
 
 # Apply Singularity Settings & Health HAL suspend audit fixes
-apply_patch "packages/apps/Singularity" "packages_apps_singularity_playintegrityfix_lifecycle_safety.patch" "PlayIntegrityFix: guard coroutines and UI updates against detached fragment lifecycle"
 apply_patch "packages/apps/Singularity" "packages_apps_singularity_device_settings_entries.patch" "Singularity: OnePlus settings and Additional security entries"
 apply_patch "vendor/qcom/opensource/healthd-ext" "vendor_qcom_opensource_healthd_ext_disable_periodic_chores_slow.patch" "healthd-ext: disarm periodic 10-minute timerfd alarm in suspend on battery"
 apply_patch "frameworks/base" "frameworks_base_allow_app_downgrade.patch" "PackageInstaller/PMS: allow installing a lower versionCode over an existing app instead of failing INSTALL_FAILED_VERSION_DOWNGRADE"
