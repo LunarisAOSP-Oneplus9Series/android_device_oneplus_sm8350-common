@@ -1,8 +1,8 @@
 diff --git a/core/java/android/provider/Settings.java b/core/java/android/provider/Settings.java
-index 903c8c533ed00..c517e3b053f73 100644
+index 255f0aa..64a2bc8 100644
 --- a/core/java/android/provider/Settings.java
 +++ b/core/java/android/provider/Settings.java
-@@ -21625,10 +21625,13 @@ public final class Settings {
+@@ -22078,10 +22078,13 @@ public final class Settings {
              getPublicSettingsForClass(Global.class, allKeys, readableKeys,
                      readableKeysWithMaxTargetSdk);
              // Add Global.Wearable keys on watches.
@@ -21,20 +21,21 @@ index 903c8c533ed00..c517e3b053f73 100644
          }
  
 diff --git a/core/java/android/security/gameprops/GamePropsSpoofService.java b/core/java/android/security/gameprops/GamePropsSpoofService.java
-index 69b212b987bc0..36a745bfdd10b 100644
+index 97d5a3d..8e0af04 100644
 --- a/core/java/android/security/gameprops/GamePropsSpoofService.java
 +++ b/core/java/android/security/gameprops/GamePropsSpoofService.java
-@@ -21,7 +21,9 @@ import android.app.IActivityManager;
+@@ -21,8 +21,10 @@ import android.app.IActivityManager;
  import android.content.ContentResolver;
  import android.content.Context;
  import android.os.Build;
 +import android.os.Process;
  import android.os.RemoteException;
+ import android.os.SystemClock;
 +import android.os.UserHandle;
  import android.provider.Settings;
  import android.text.TextUtils;
  import android.util.JsonReader;
-@@ -245,7 +247,16 @@ public final class GamePropsSpoofService {
+@@ -361,7 +363,16 @@ public final class GamePropsSpoofService {
       * @hide
       */
      public void spoofForPackage(String packageName, Context context) {
@@ -49,10 +50,10 @@ index 69b212b987bc0..36a745bfdd10b 100644
 +                || "com.google.android.gms".equals(packageName)) {
 +            return;
 +        }
+         ensureLoaded();
  
          // Source 1 — JSON game-props config
-         if (mEnabled && mConfigLoaded) {
-@@ -283,7 +294,7 @@ public final class GamePropsSpoofService {
+@@ -406,7 +417,7 @@ public final class GamePropsSpoofService {
          // Check master enable flag
          try {
              int enabled = Settings.Secure.getInt(
