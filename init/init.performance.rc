@@ -78,12 +78,6 @@ on boot
     write /proc/sys/kernel/sched_upmigrate "95 95"
     write /proc/sys/kernel/sched_downmigrate "85 85"
 
-    # Input boost
-    chown system system /sys/devices/system/cpu/cpu_boost/input_boost_freq
-    chown system system /sys/devices/system/cpu/cpu_boost/input_boost_ms
-    chmod 0664 /sys/devices/system/cpu/cpu_boost/input_boost_freq
-    chmod 0664 /sys/devices/system/cpu/cpu_boost/input_boost_ms
-
     # Cpuset
     chown system system /dev/cpuset/foreground/cpus
     chown system system /dev/cpuset/background/cpus
@@ -120,8 +114,8 @@ on property:sys.perf_mode_active=2
     write /proc/sys/kernel/sched_upmigrate "85 85"
     write /proc/sys/kernel/sched_downmigrate "70 70"
     write /proc/sys/kernel/sched_boost 0
-    write /sys/devices/system/cpu/cpu_boost/input_boost_freq "0:1305600"
-    write /sys/devices/system/cpu/cpu_boost/input_boost_ms 200
+    write /proc/sys/walt/input_boost/input_boost_freq "1305600 0 0 0 0 0 0 0"
+    write /proc/sys/walt/input_boost/input_boost_ms 200
     write /sys/class/scsi_host/host0/../../../clkscale_enable 0
 
 on property:sys.perf_mode_active=1
@@ -137,8 +131,8 @@ on property:sys.perf_mode_active=1
     write /proc/sys/kernel/sched_upmigrate "95 95"
     write /proc/sys/kernel/sched_downmigrate "85 85"
     write /proc/sys/kernel/sched_boost 0
-    write /sys/devices/system/cpu/cpu_boost/input_boost_freq "0:1305600"
-    write /sys/devices/system/cpu/cpu_boost/input_boost_ms 120
+    write /proc/sys/walt/input_boost/input_boost_freq "1305600 0 0 0 0 0 0 0"
+    write /proc/sys/walt/input_boost/input_boost_ms 120
     write /sys/class/scsi_host/host0/../../../clkscale_enable 0
 
 on property:sys.perf_mode_active=0
@@ -154,8 +148,8 @@ on property:sys.perf_mode_active=0
     write /proc/sys/kernel/sched_upmigrate "90 90"
     write /proc/sys/kernel/sched_downmigrate "85 85"
     write /proc/sys/kernel/sched_boost 0
-    write /sys/devices/system/cpu/cpu_boost/input_boost_freq "0:1094400"
-    write /sys/devices/system/cpu/cpu_boost/input_boost_ms 80
+    write /proc/sys/walt/input_boost/input_boost_freq "1094400 0 0 0 0 0 0 0"
+    write /proc/sys/walt/input_boost/input_boost_ms 80
     write /sys/class/scsi_host/host0/../../../clkscale_enable 1
 
 
